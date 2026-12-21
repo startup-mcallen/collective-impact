@@ -32,6 +32,11 @@
   .live { display: inline-flex; align-items: center; gap: 8px; background: var(--purple); color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .14em; padding: 8px 14px; border-radius: 999px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+  .side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .lang { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .gate .lang { margin-bottom: 20px; }
+  .lang button, .gate .lang button { background: none; border: 0; font: inherit; color: var(--muted); cursor: pointer; padding: 2px 4px; width: auto; margin: 0; }
+  .lang button.on, .gate .lang button.on { color: var(--purple); text-decoration: underline; text-underline-offset: 4px; }
   .updated { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: right; }
 
   /* Stats */
@@ -81,6 +86,7 @@
     .stats { grid-template-columns: repeat(2, 1fr); }
     .cols { grid-template-columns: 1fr; }
     .updated { text-align: left; }
+    .side { align-items: flex-start; }
   }
 </style>
 </head>
@@ -95,6 +101,42 @@
   const app = document.getElementById('app');
   let pin = '';
   let timer = null;
+  let lastData = null;
+
+  const T = {
+    es: {
+      gateTitle: 'Acceso del equipo', gateText: 'Escribe el PIN para ver el dashboard.', enter: 'Entrar',
+      badPin: 'PIN incorrecto', loadErr: 'No se pudo cargar la información',
+      title: 'Los emprendedores que <em>estamos ayudando</em>', updated: 'Actualizado', demo: 'Datos de ejemplo',
+      sEntre: 'Emprendedores', sActive: 'Activos', sWeek: 'Seguimientos esta semana', sLate: 'Seguimientos vencidos',
+      active: (n) => n + (n === 1 ? ' activo' : ' activos'), total: (n) => n + ' en total',
+      empty: 'Todavía no hay emprendedores asignados', noNext: 'Sin próximo paso', late: 'Vencido',
+      foot: 'Se actualiza solo cada minuto desde el Google Sheet del equipo.', logout: 'Cerrar sesión', locale: 'es-MX',
+    },
+    en: {
+      gateTitle: 'Team access', gateText: 'Enter the PIN to see the dashboard.', enter: 'Enter',
+      badPin: 'Wrong PIN', loadErr: 'Could not load the data',
+      title: 'The entrepreneurs <em>we are helping</em>', updated: 'Updated', demo: 'Sample data',
+      sEntre: 'Entrepreneurs', sActive: 'Active', sWeek: 'Follow-ups this week', sLate: 'Overdue follow-ups',
+      active: (n) => n + ' active', total: (n) => n + ' total',
+      empty: 'No entrepreneurs assigned yet', noNext: 'No next step', late: 'Overdue',
+      foot: 'Updates every minute from the team Google Sheet.', logout: 'Log out', locale: 'en-US',
+    },
+  };
+  let lang = (() => { try { return localStorage.getItem('ci_lang') || 'es'; } catch (_) { return 'es'; } })();
+  const t = () => T[lang] || T.es;
+  const switcher = () => `<div class="lang" role="group" aria-label="Language">
+      <button data-lang="en" class="${lang === 'en' ? 'on' : ''}">EN</button><span>|</span><button data-lang="es" class="${lang === 'es' ? 'on' : ''}">ES</button></div>`;
+  function bindSwitch(rerender) {
+    app.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault();
+      lang = b.dataset.lang;
+      try { localStorage.setItem('ci_lang', lang); } catch (_) {}
+      document.documentElement.lang = lang;
+      rerender();
+    }));
+  }
+  document.documentElement.lang = lang;
 
   const store = {
     get() { try { return sessionStorage.getItem('ci_pin') || ''; } catch (_) { return ''; } },
@@ -114,21 +156,23 @@
     return null;
   }
   const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
-  const fmt = (d) => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
-  const isDone = (c) => /gradu|cerrad|inactiv|closed|done/.test(norm(c.status));
+  const fmt = (d) => d.toLocaleDateString(t().locale, { day: 'numeric', month: 'short' });
+  const isDone = (c) => /gradu|cerrad|inactiv|closed|done|alumni/.test(norm(c.status));
 
   // ---------- PIN gate ----------
   function showGate(msg = '') {
     clearInterval(timer);
     app.innerHTML = `
       <div class="gate"><form class="gate-box" id="gate">
+        ${switcher()}
         <p class="eyebrow">Collective Impact</p>
-        <h1>Acceso del equipo</h1>
-        <p>Escribe el PIN para ver el dashboard.</p>
+        <h1>${t().gateTitle}</h1>
+        <p>${t().gateText}</p>
         <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN" autofocus>
-        <button id="go" type="submit">Entrar</button>
+        <button id="go" type="submit">${t().enter}</button>
         <div class="err">${esc(msg)}</div>
       </form></div>`;
+    bindSwitch(() => showGate(msg));
     document.getElementById('gate').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('go');
@@ -146,13 +190,13 @@
     }
     try {
       const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
-      if (res.status === 401) { store.clear(); showGate(fromGate ? 'PIN incorrecto' : ''); return; }
+      if (res.status === 401) { store.clear(); showGate(fromGate ? t().badPin : ''); return; }
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
       store.set(pin);
       render(await res.json());
       if (!timer) timer = setInterval(() => load(), REFRESH_MS);
     } catch (err) {
-      if (fromGate) showGate('No se pudo cargar la información (' + err.message + ')');
+      if (fromGate) showGate(t().loadErr + ' (' + err.message + ')');
     }
   }
 
@@ -173,20 +217,21 @@
         ${meta ? `<div class="meta">${meta}</div>` : ''}
         ${c.nextStep || d ? `
           <div class="next">
-            <p>${c.nextStep ? esc(c.nextStep) : '<span style="color:var(--muted)">Sin próximo paso</span>'}</p>
-            ${d ? `<span class="date ${late ? 'late' : ''}">${late ? 'Vencido · ' : ''}${fmt(d)}</span>` : ''}
+            <p>${c.nextStep ? esc(c.nextStep) : '<span style="color:var(--muted)">' + t().noNext + '</span>'}</p>
+            ${d ? `<span class="date ${late ? 'late' : ''}">${late ? t().late + ' · ' : ''}${fmt(d)}</span>` : ''}
           </div>` : ''}
       </article>`;
   }
 
   function render(data) {
+    lastData = data;
     const owners = data.owners && data.owners.length ? data.owners : ['Amy', 'Jorge'];
     const clients = data.clients || [];
-    const t = today();
-    const in7 = new Date(t); in7.setDate(t.getDate() + 7);
+    const t0 = today();
+    const in7 = new Date(t0); in7.setDate(t0.getDate() + 7);
     const active = clients.filter((c) => !isDone(c));
-    const dueWeek = active.filter((c) => { const d = parseDate(c.followUp); return d && d >= t && d <= in7; }).length;
-    const late = active.filter((c) => { const d = parseDate(c.followUp); return d && d < t; }).length;
+    const dueWeek = active.filter((c) => { const d = parseDate(c.followUp); return d && d >= t0 && d <= in7; }).length;
+    const late = active.filter((c) => { const d = parseDate(c.followUp); return d && d < t0; }).length;
 
     const sortKey = (c) => {
       if (isDone(c)) return 9e15;
@@ -201,40 +246,42 @@
         <section>
           <div class="col-head">
             <div class="avatar">${esc(o[0] || '?')}</div>
-            <div><h2>${esc(o)}</h2><small>${act} activo${act === 1 ? '' : 's'} · ${mine.length} en total</small></div>
+            <div><h2>${esc(o)}</h2><small>${t().active(act)} · ${t().total(mine.length)}</small></div>
           </div>
-          <div class="list">${mine.length ? mine.map(card).join('') : '<div class="empty">Todavía no hay emprendedores asignados</div>'}</div>
+          <div class="list">${mine.length ? mine.map(card).join('') : '<div class="empty">' + t().empty + '</div>'}</div>
         </section>`;
     }).join('');
 
-    const updated = new Date(data.updatedAt || Date.now()).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+    const updated = new Date(data.updatedAt || Date.now()).toLocaleTimeString(t().locale, { hour: 'numeric', minute: '2-digit' });
 
     app.innerHTML = `
       <div class="wrap">
         <header>
           <div>
             <p class="eyebrow">Collective Impact · McAllen</p>
-            <h1>Los emprendedores que <em>estamos ayudando</em></h1>
+            <h1>${t().title}</h1>
           </div>
-          <div>
+          <div class="side">
+            ${switcher()}
             <span class="live"><span class="dot"></span>LIVE</span>
-            <div class="updated">Actualizado ${esc(updated)}</div>
-            ${DEMO ? '<div class="updated"><span class="demo">Datos de ejemplo</span></div>' : ''}
+            <div class="updated">${t().updated} ${esc(updated)}</div>
+            ${DEMO ? '<div class="updated"><span class="demo">' + t().demo + '</span></div>' : ''}
           </div>
         </header>
         <div class="stats">
-          <div class="stat"><b>${clients.length}</b><span>Emprendedores</span></div>
-          <div class="stat"><b>${active.length}</b><span>Activos</span></div>
-          <div class="stat"><b>${dueWeek}</b><span>Seguimientos esta semana</span></div>
-          <div class="stat ${late ? 'alert' : ''}"><b>${late}</b><span>Seguimientos vencidos</span></div>
+          <div class="stat"><b>${clients.length}</b><span>${t().sEntre}</span></div>
+          <div class="stat"><b>${active.length}</b><span>${t().sActive}</span></div>
+          <div class="stat"><b>${dueWeek}</b><span>${t().sWeek}</span></div>
+          <div class="stat ${late ? 'alert' : ''}"><b>${late}</b><span>${t().sLate}</span></div>
         </div>
         <div class="cols">${cols}</div>
         <footer>
-          <span>Se actualiza solo cada minuto desde el Google Sheet del equipo.</span>
-          ${DEMO ? '' : '<button class="lock" id="lock">Cerrar sesión</button>'}
+          <span>${t().foot}</span>
+          ${DEMO ? '' : '<button class="lock" id="lock">' + t().logout + '</button>'}
         </footer>
       </div>`;
     const lock = document.getElementById('lock');
+    bindSwitch(() => render(lastData));
     if (lock) lock.addEventListener('click', () => { store.clear(); pin = ''; showGate(); });
   }
 
