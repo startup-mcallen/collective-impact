@@ -29,10 +29,10 @@
 
   /* Shell */
   .shell { max-width: 1480px; margin: 28px auto; padding: 0 20px; }
-  .frame { background: #fff; border-radius: 28px; display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: calc(100vh - 56px); box-shadow: 0 30px 60px -40px rgba(91, 20, 214, .35); overflow: hidden; }
+  .frame { background: #fff; border-radius: 28px; display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: calc(100vh - 56px); box-shadow: 0 30px 60px -40px rgba(91, 20, 214, .35); overflow: clip; }
 
   /* Sidebar */
-  .sidebar { border-right: 1.5px solid var(--line); padding: 28px 22px; display: flex; flex-direction: column; gap: 22px; }
+  .sidebar { border-right: 1.5px solid var(--line); padding: 28px 22px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 28px; align-self: start; height: calc(100vh - 56px); }
   .brand { display: flex; align-items: center; gap: 12px; }
   .logo { width: 48px; height: 48px; border-radius: 50%; background: var(--purple); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 17px; flex: none; }
   .brand b { display: block; font-size: 16px; font-weight: 800; }
@@ -45,8 +45,9 @@
   .nav-item .count { font-size: 12px; font-weight: 800; background: var(--purple-tint); color: var(--muted); border-radius: 999px; padding: 2px 9px; }
   .nav-item.on { background: var(--purple-soft); border-color: var(--purple-soft); color: var(--purple); }
   .nav-item.on .count { background: #fff; color: var(--purple); }
-  .nav-scroll { overflow: auto; max-height: calc(100vh - 380px); padding-right: 2px; display: flex; flex-direction: column; gap: 8px; }
-  .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+  .nav-scroll { overflow: auto; flex: 1 1 auto; min-height: 0; padding-right: 2px; display: flex; flex-direction: column; gap: 8px; }
+  .views { display: flex; flex-direction: column; gap: 8px; }
+  .side-foot { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
   .side-foot small { font-weight: 700; font-size: 14px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 13px 22px; font-weight: 700; font-size: 15px; cursor: pointer; border: 1.5px solid var(--ink); background: #fff; color: var(--ink); text-decoration: none; }
   .btn.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
@@ -61,13 +62,13 @@
   .lang { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
   .lang button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px 4px; font-weight: 700; }
   .lang button.on { color: var(--purple); text-decoration: underline; text-underline-offset: 4px; }
-  h1 { font-size: clamp(32px, 4.4vw, 58px); line-height: 1.04; font-weight: 800; letter-spacing: -.025em; margin: 22px 0 10px; }
+  h1 { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.05; font-weight: 800; letter-spacing: -.025em; margin: 18px 0 8px; }
   h1 em { font-style: normal; color: var(--purple); }
-  .sub { font-size: 24px; font-weight: 800; margin: 0 0 8px; }
+  .sub { font-size: 20px; font-weight: 800; margin: 0; }
   .lead { color: var(--muted); font-size: 17px; line-height: 1.55; margin: 0; max-width: 720px; }
   .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
 
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 30px 0 22px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 24px 0 22px; }
   .stat { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 18px 20px; background: #fff; }
   .stat b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.02em; color: var(--purple); line-height: 1; }
   .stat span { display: block; margin-top: 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
@@ -81,6 +82,8 @@
   .tag { display: inline-block; background: var(--purple-soft); color: var(--purple); font-weight: 800; font-size: 13px; padding: 8px 14px; border-radius: 999px; }
 
   .ups { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+  .ups-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); overflow: visible; }
+  .ups-grid .up { min-width: 0; }
   .up { flex: none; min-width: 210px; display: flex; gap: 12px; align-items: flex-start; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; cursor: pointer; }
   .up:hover { border-color: var(--lav); }
   .up-date { flex: none; font-size: 13px; font-weight: 800; color: var(--purple); width: 52px; }
@@ -146,13 +149,30 @@
   .gate .btn { width: 100%; margin-top: 12px; }
   .err { color: var(--red); font-weight: 700; font-size: 14px; min-height: 20px; margin-top: 12px; }
   .demo { display: inline-block; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: #fff; }
+  /* Motion */
+  .reveal { opacity: 0; transform: translateY(14px); }
+  .reveal.in { opacity: 1; transform: none; transition: opacity .5s ease, transform .5s cubic-bezier(.2,.7,.2,1); }
+  .card, .stat, .prog, .up, .nav-item, .btn { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease, color .2s ease; }
+  .card:hover, .prog:hover, .up:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -18px rgba(91, 20, 214, .45); }
+  .stat:hover { transform: translateY(-2px); border-color: var(--lav); }
+  .nav-item:hover { transform: translateX(3px); }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -14px rgba(91, 20, 214, .6); }
+  .view { animation: viewIn .35s ease both; }
+  @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { .reveal, .reveal.in, .view, .card, .stat, .prog, .up, .nav-item, .btn { transition: none !important; animation: none !important; transform: none !important; opacity: 1 !important; } }
   :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 
   @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+  .frame > * { min-width: 0; }
   @media (max-width: 900px) {
+    .shell { max-width: 100vw; overflow-x: hidden; }
+    h1 { font-size: 30px; }
     .shell { margin: 0; padding: 0; }
     .frame { grid-template-columns: 1fr; border-radius: 0; min-height: 100vh; }
-    .sidebar { border-right: 0; border-bottom: 1.5px solid var(--line); padding: 20px; }
+    .sidebar { border-right: 0; border-bottom: 1.5px solid var(--line); padding: 20px; position: sticky; top: 0; height: auto; z-index: 5; background: #fff; }
+    .views { flex-direction: row; overflow-x: auto; }
+    .views .nav-item { flex: none; width: auto; }
+    .nav-title { display: none; }
     .nav-scroll { flex-direction: row; overflow-x: auto; max-height: none; }
     .nav-scroll .nav-item { flex: none; width: auto; }
     .side-foot { display: none; }
@@ -179,16 +199,18 @@
   let lastData = null;
   let selected = null;
   const months = new Set();
+  let view = (() => { try { return sessionStorage.getItem('ci_view') || 'people'; } catch (_) { return 'people'; } })();
+  let animate = true;
 
   const T = {
     es: {
       gateTitle: 'Acceso del equipo', gateText: 'Escribe el PIN para ver el dashboard.', enter: 'Entrar',
       badPin: 'PIN incorrecto', loadErr: 'No se pudo cargar la información',
       brand: 'Collective Impact', brandSub: 'McAllen · Amy y Jorge',
-      monthsTitle: 'Meses', all: 'Todos',
+      monthsTitle: 'Meses', all: 'Todos', viewsTitle: 'Secciones', vPeople: 'Emprendedores', vPrograms: 'Programas', vUpcoming: 'Seguimientos',
       live: 'Live', updated: 'Actualizado', demo: 'Datos de ejemplo',
       title: 'Los emprendedores que <em>estamos ayudando</em>',
-      subAll: 'Todo el historial', lead: 'Seguimiento en vivo de las personas y negocios que acompañamos desde la McAllen Chamber of Commerce. Elige uno o varios meses a la izquierda para ver solo esa actividad.',
+      subAll: 'Todo el historial', lead: '',
       clearMonths: 'Ver todos los meses', toPrograms: 'Ver programas',
       sEntre: 'Emprendedores', sActive: 'Activos', sWeek: 'Seguimientos esta semana', sLate: 'Seguimientos vencidos', sSessions: 'Sesiones en estos meses',
       upcoming: 'Próximos seguimientos', upHint: 'Da clic para ver el detalle.', upEmpty: 'No hay seguimientos agendados.',
@@ -207,10 +229,10 @@
       gateTitle: 'Team access', gateText: 'Enter the PIN to see the dashboard.', enter: 'Enter',
       badPin: 'Wrong PIN', loadErr: 'Could not load the data',
       brand: 'Collective Impact', brandSub: 'McAllen · Amy & Jorge',
-      monthsTitle: 'Months', all: 'All',
+      monthsTitle: 'Months', all: 'All', viewsTitle: 'Sections', vPeople: 'Entrepreneurs', vPrograms: 'Programs', vUpcoming: 'Follow-ups',
       live: 'Live', updated: 'Updated', demo: 'Sample data',
       title: 'The entrepreneurs <em>we are helping</em>',
-      subAll: 'Full history', lead: 'Live tracking of the people and businesses we support from the McAllen Chamber of Commerce. Pick one or more months on the left to see only that activity.',
+      subAll: 'Full history', lead: '',
       clearMonths: 'See all months', toPrograms: 'See programs',
       sEntre: 'Entrepreneurs', sActive: 'Active', sWeek: 'Follow-ups this week', sLate: 'Overdue follow-ups', sSessions: 'Sessions in these months',
       upcoming: 'Upcoming follow-ups', upHint: 'Click to see the details.', upEmpty: 'No follow-ups scheduled.',
@@ -278,6 +300,9 @@
     all: '<svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>',
     arrow: '<svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg>',
     out: '<svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>',
+    people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>',
+    programs: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   };
 
   const switcher = () => `<div class="lang" role="group" aria-label="Language">
@@ -339,7 +364,7 @@
     const late = d && d < today() && !isDone(c);
     const meta = [tr(c.industry), tr(c.program), tr(c.status)].filter(Boolean).map(esc).join(' · ');
     return `
-      <article class="card ${isDone(c) ? 'done' : ''} ${selected === keyOf(c) ? 'sel' : ''}" data-key="${esc(keyOf(c))}" tabindex="0" role="button">
+      <article class="card reveal ${isDone(c) ? 'done' : ''} ${selected === keyOf(c) ? 'sel' : ''}" data-key="${esc(keyOf(c))}" tabindex="0" role="button">
         <div class="card-top">
           <div>
             <p class="biz">${esc(c.business || c.entrepreneur)}</p>
@@ -374,7 +399,7 @@
     const cards = groups.map((g) => {
       const isCohort = /innovation|itx/.test(norm(g.name));
       const ev = sum(g.rows, 'events'), fo = sum(g.rows, 'founders'), at = sum(g.rows, 'attendees');
-      return `<article class="prog">
+      return `<article class="prog reveal">
           <div class="prog-top"><h3>${esc(g.name)}</h3><span class="pill">${t().periods(g.rows.length)}</span></div>
           <div class="pms">${cell(ev, isCohort ? t().cohorts : t().events)}${cell(fo, t().founders)}${at !== null || !isCohort ? cell(at, t().attendees) : ''}</div>
           ${fo === null && at === null ? `<p class="prog-note">${t().pending}</p>` : ''}
@@ -416,6 +441,25 @@
   scrim.addEventListener('click', () => { selected = null; closeDrawer(); if (lastData) render(lastData); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected) { selected = null; closeDrawer(); render(lastData); } });
 
+  // Fade-up when elements enter the screen; only on first render, view or month changes (not on the 60s refresh).
+  let io = null;
+  function reveal() {
+    const els = app.querySelectorAll('.reveal');
+    if (!animate || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
+    if (io) io.disconnect();
+    let i = 0;
+    io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const el = en.target; el.style.transitionDelay = Math.min(i++ * 35, 280) + 'ms';
+        el.classList.add('in'); io.unobserve(el);
+        setTimeout(() => { el.style.transitionDelay = ''; }, 900);
+      });
+      i = 0;
+    }, { rootMargin: '0px 0px -40px 0px' });
+    els.forEach((e) => io.observe(e));
+  }
+
   // ---------- Render ----------
   function render(data) {
     lastData = data;
@@ -446,9 +490,9 @@
         </section>`;
     }).join('');
 
-    const up = all.filter((x) => { const d = parseDate(x.followUp); return d && d >= t0 && !isDone(x); })
-      .sort((a, b) => parseDate(a.followUp) - parseDate(b.followUp)).slice(0, 12);
-    const upHtml = up.map((x) => `<button type="button" class="up" data-key="${esc(keyOf(x))}">
+    const up = clients.filter((x) => { const d = parseDate(x.followUp); return d && d >= t0 && !isDone(x); })
+      .sort((a, b) => parseDate(a.followUp) - parseDate(b.followUp));
+    const upHtml = up.map((x) => `<button type="button" class="up reveal" data-key="${esc(keyOf(x))}">
         <span class="up-date">${fmt(parseDate(x.followUp))}</span>
         <span class="up-name">${esc(x.business || x.entrepreneur)}<small>${esc(x.owner)}${x.nextStep ? ' · ' + esc(tr(x.nextStep)) : ''}</small></span></button>`).join('');
 
@@ -465,6 +509,11 @@
       <div class="shell"><div class="frame">
         <aside class="sidebar">
           <div class="brand"><div class="logo">CI</div><div><b>${t().brand}</b><span>${t().brandSub}</span></div></div>
+          <p class="nav-title">${t().viewsTitle}</p>
+          <nav class="views" aria-label="${t().viewsTitle}">
+            ${[['people', icons.people, t().vPeople, clients.length], ['programs', icons.programs, t().vPrograms, (data.programs || []).length], ['upcoming', icons.clock, t().vUpcoming, up.length]]
+              .map(([k, ic, label, n]) => `<button type="button" class="nav-item ${view === k ? 'on' : ''}" data-view="${k}"><span class="ico">${ic}${label}</span><span class="count">${n}</span></button>`).join('')}
+          </nav>
           <p class="nav-title">${t().monthsTitle}</p>
           <nav class="nav-scroll" aria-label="${t().monthsTitle}">${nav}</nav>
           <div class="side-foot">
@@ -478,31 +527,27 @@
             ${switcher()}
           </div>
           <h1>${t().title}</h1>
-          <p class="sub">${esc(subtitle)}</p>
-          <p class="lead">${t().lead}</p>
-          <div class="actions">
-            ${months.size ? `<button type="button" class="btn primary" id="clear">${t().clearMonths} ${icons.arrow}</button>` : ''}
-          </div>
+          <div class="topbar"><p class="sub">${esc(subtitle)}</p>
+            ${months.size ? `<button type="button" class="btn primary" id="clear">${t().clearMonths} ${icons.arrow}</button>` : ''}</div>
 
           <div class="stats">
-            <div class="stat"><b>${clients.length}</b><span>${t().sEntre}</span></div>
-            <div class="stat"><b>${months.size ? sessionsCount : active.length}</b><span>${months.size ? t().sSessions : t().sActive}</span></div>
-            <div class="stat"><b>${dueWeek}</b><span>${t().sWeek}</span></div>
-            <div class="stat ${late ? 'alert' : ''}"><b>${late}</b><span>${t().sLate}</span></div>
+            <div class="stat reveal"><b>${clients.length}</b><span>${t().sEntre}</span></div>
+            <div class="stat reveal"><b>${months.size ? sessionsCount : active.length}</b><span>${months.size ? t().sSessions : t().sActive}</span></div>
+            <div class="stat reveal"><b>${dueWeek}</b><span>${t().sWeek}</span></div>
+            <div class="stat reveal ${late ? 'alert' : ''}"><b>${late}</b><span>${t().sLate}</span></div>
           </div>
 
-          ${programsHtml(data.programs || [])}
-
-          ${months.size ? '' : `<section class="panel">
+          <div class="view" ${animate ? '' : 'style="animation:none"'}>
+          ${view === 'programs' ? programsHtml(data.programs || []) : ''}
+          ${view === 'upcoming' ? `<section class="panel">
             <div class="panel-head"><div><h2>${t().upcoming}</h2><small>${t().upHint}</small></div><span class="tag">${up.length}</span></div>
-            <div class="ups">${upHtml || `<p class="muted">${t().upEmpty}</p>`}</div>
-          </section>`}
-
-          <section class="panel">
+            <div class="ups ups-grid">${upHtml || `<p class="muted">${t().upEmpty}</p>`}</div>
+          </section>` : ''}
+          ${view === 'people' ? `<section class="panel">
             <div class="panel-head"><div><h2>${t().team}</h2><small>${t().teamHint}</small></div><span class="tag">${clients.length} ${t().sEntre.toLowerCase()}</span></div>
             <div class="cols">${cols}</div>
-          </section>
-
+          </section>` : ''}
+          </div>
           <p class="lead" style="margin-top:26px;font-size:13px">${t().foot}</p>
         </main>
       </div></div>`;
@@ -511,8 +556,14 @@
     app.querySelectorAll('[data-month]').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.month;
       if (!k) months.clear(); else if (months.has(k)) months.delete(k); else months.add(k);
-      render(lastData);
+      animate = true; render(lastData);
     }));
+    app.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+      view = b.dataset.view; try { sessionStorage.setItem('ci_view', view); } catch (_) {}
+      animate = true; render(lastData); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+    reveal();
+    animate = false;
     const clear = document.getElementById('clear');
     if (clear) clear.addEventListener('click', () => { months.clear(); render(lastData); });
     const pick = (k) => {
