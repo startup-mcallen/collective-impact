@@ -73,7 +73,7 @@
   .gate-box { width: 100%; max-width: 360px; text-align: center; }
   .gate-box h1 { font-size: 30px; margin-bottom: 8px; }
   .gate-box p { color: var(--muted); margin: 0 0 24px; }
-  .gate input { width: 100%; font: inherit; font-size: 28px; font-weight: 800; letter-spacing: .4em; text-align: center; padding: 14px; border: 2px solid var(--line); border-radius: 16px; outline: none; color: var(--ink); }
+  .gate input { -webkit-text-security: disc; width: 100%; font: inherit; font-size: 28px; font-weight: 800; letter-spacing: .4em; text-align: center; padding: 14px; border: 2px solid var(--line); border-radius: 16px; outline: none; color: var(--ink); }
   .gate input:focus { border-color: var(--purple); }
   .gate button { margin-top: 14px; width: 100%; font: inherit; font-weight: 800; font-size: 16px; padding: 14px; border: 0; border-radius: 16px; background: var(--purple); color: #fff; cursor: pointer; }
   .gate button:disabled { opacity: .6; cursor: wait; }
@@ -176,12 +176,12 @@
   function showGate(msg = '') {
     clearInterval(timer);
     app.innerHTML = `
-      <div class="gate"><form class="gate-box" id="gate">
+      <div class="gate"><form class="gate-box" id="gate" autocomplete="off">
         ${switcher()}
         <p class="eyebrow">Collective Impact</p>
         <h1>${t().gateTitle}</h1>
         <p>${t().gateText}</p>
-        <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN" autofocus>
+        <input id="pin" name="ci-access-code" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore maxlength="12" aria-label="PIN" autofocus>
         <button id="go" type="submit">${t().enter}</button>
         <div class="err">${esc(msg)}</div>
       </form></div>`;
