@@ -109,6 +109,10 @@
   .next p { margin: 0; }
   .date { font-weight: 800; color: var(--purple); white-space: nowrap; font-size: 12.5px; }
   .date.late { color: var(--red); background: var(--red-soft); padding: 1px 8px; border-radius: 6px; }
+  .more { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  .more small { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
   .empty { border: 1.5px dashed var(--line); border-radius: 16px; padding: 22px; text-align: center; color: var(--muted); font-weight: 600; background: #fff; }
 
   .prog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
@@ -201,6 +205,8 @@
   const months = new Set();
   let view = (() => { try { return sessionStorage.getItem('ci_view') || 'people'; } catch (_) { return 'people'; } })();
   let animate = true;
+  let ownerView = null;
+  const PREVIEW = 5;
 
   const T = {
     es: {
@@ -214,6 +220,7 @@
       clearMonths: 'Ver todos los meses', toPrograms: 'Ver programas',
       sEntre: 'Emprendedores', sActive: 'Activos', sWeek: 'Seguimientos esta semana', sLate: 'Seguimientos vencidos', sSessions: 'Sesiones en estos meses',
       upcoming: 'Próximos seguimientos', upHint: 'Da clic para ver el detalle.', upEmpty: 'No hay seguimientos agendados.',
+      explore: (n) => 'Explorar sesiones de ' + n, back: 'Volver a todos', ownerTitle: (n) => 'Emprendedores de ' + n, showing: (a, b) => 'Mostrando ' + a + ' de ' + b,
       team: 'Por persona', teamHint: 'Da clic en un emprendedor para ver su resumen.',
       active: (n) => n + (n === 1 ? ' activo' : ' activos'), total: (n) => n + ' en total',
       empty: 'Sin emprendedores en este periodo', noNext: 'Sin próximo paso', late: 'Vencido',
@@ -236,6 +243,7 @@
       clearMonths: 'See all months', toPrograms: 'See programs',
       sEntre: 'Entrepreneurs', sActive: 'Active', sWeek: 'Follow-ups this week', sLate: 'Overdue follow-ups', sSessions: 'Sessions in these months',
       upcoming: 'Upcoming follow-ups', upHint: 'Click to see the details.', upEmpty: 'No follow-ups scheduled.',
+      explore: (n) => 'Explore ' + n + (/s$/i.test(n) ? "'" : "'s") + ' sessions', back: 'Back to everyone', ownerTitle: (n) => n + (/s$/i.test(n) ? "'" : "'s") + ' entrepreneurs', showing: (a, b) => 'Showing ' + a + ' of ' + b,
       team: 'By person', teamHint: 'Click an entrepreneur to see their summary.',
       active: (n) => n + ' active', total: (n) => n + ' total',
       empty: 'No entrepreneurs in this period', noNext: 'No next step', late: 'Overdue',
@@ -486,7 +494,9 @@
       return `<section>
           <div class="col-head"><div class="avatar">${esc(o[0] || '?')}</div>
             <div><h3>${esc(o)}</h3><small>${t().active(act)} · ${t().total(mine.length)}</small></div></div>
-          <div class="list">${mine.length ? mine.map(card).join('') : `<div class="empty">${t().empty}</div>`}</div>
+          <div class="list">${mine.length ? mine.slice(0, PREVIEW).map(card).join('') : `<div class="empty">${t().empty}</div>`}</div>
+          ${mine.length > PREVIEW ? `<div class="more"><small>${t().showing(PREVIEW, mine.length)}</small>
+            <button type="button" class="btn primary" data-owner="${esc(o)}">${t().explore(esc(o))} ${icons.arrow}</button></div>` : ''}
         </section>`;
     }).join('');
 
@@ -504,6 +514,19 @@
     const sel = [...months].sort().reverse();
     const subtitle = sel.length ? sel.map(mLabel).join(' · ') : t().subAll;
     const updated = new Date(data.updatedAt || Date.now()).toLocaleTimeString(t().locale, { hour: 'numeric', minute: '2-digit' });
+
+    function ownerHtml() {
+      const mine = clients.filter((c) => norm(c.owner) === norm(ownerView)).sort((a, b) => sortKey(a) - sortKey(b));
+      const act = mine.filter((c) => !isDone(c)).length;
+      return `<section class="panel">
+        <div class="panel-head">
+          <div class="col-head" style="margin:0"><div class="avatar">${esc(ownerView[0] || '?')}</div>
+            <div><h2>${t().ownerTitle(esc(ownerView))}</h2><small>${t().active(act)} · ${t().total(mine.length)}</small></div></div>
+          <button type="button" class="btn" id="backOwner">← ${t().back}</button>
+        </div>
+        <div class="grid2">${mine.length ? mine.map(card).join('') : `<div class="empty">${t().empty}</div>`}</div>
+      </section>`;
+    }
 
     app.innerHTML = `
       <div class="shell"><div class="frame">
@@ -543,7 +566,8 @@
             <div class="panel-head"><div><h2>${t().upcoming}</h2><small>${t().upHint}</small></div><span class="tag">${up.length}</span></div>
             <div class="ups ups-grid">${upHtml || `<p class="muted">${t().upEmpty}</p>`}</div>
           </section>` : ''}
-          ${view === 'people' ? `<section class="panel">
+          ${view === 'people' && ownerView ? ownerHtml() : ''}
+          ${view === 'people' && !ownerView ? `<section class="panel">
             <div class="panel-head"><div><h2>${t().team}</h2><small>${t().teamHint}</small></div><span class="tag">${clients.length} ${t().sEntre.toLowerCase()}</span></div>
             <div class="cols">${cols}</div>
           </section>` : ''}
@@ -559,9 +583,14 @@
       animate = true; render(lastData);
     }));
     app.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
-      view = b.dataset.view; try { sessionStorage.setItem('ci_view', view); } catch (_) {}
+      view = b.dataset.view; ownerView = null; try { sessionStorage.setItem('ci_view', view); } catch (_) {}
       animate = true; render(lastData); window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
+    app.querySelectorAll('[data-owner]').forEach((b) => b.addEventListener('click', () => {
+      ownerView = b.dataset.owner; animate = true; render(lastData); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+    const back = document.getElementById('backOwner');
+    if (back) back.addEventListener('click', () => { ownerView = null; animate = true; render(lastData); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     reveal();
     animate = false;
     const clear = document.getElementById('clear');
