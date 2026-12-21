@@ -73,3 +73,29 @@ test("La página lleva headers de seguridad", async () => {
   assert.equal(r.headers.get("X-Frame-Options"), "DENY");
   assert.equal(r.headers.get("X-Content-Type-Options"), "nosniff");
 });
+
+test("Lectura privada con cuenta de servicio de Google", async () => {
+  const sa = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const der = Buffer.from(await crypto.subtle.exportKey("pkcs8", sa.privateKey)).toString("base64");
+  const pem = "-----BEGIN PRIVATE KEY-----\n" + der.match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
+  const e = env({ SHEET_CSV_URL: "", GOOGLE_SA_KEY: JSON.stringify({ client_email: "ci@proj.iam.gserviceaccount.com", private_key: pem }), SHEET_ID: "SID", CLIENTS_TAB: "Untitled", PROGRAMS_TAB: "Programas" });
+  const calls = [];
+  const fake = async (u, init = {}) => {
+    calls.push(String(u));
+    if (String(u).startsWith("https://oauth2.googleapis.com/token")) {
+      const jwtStr = new URLSearchParams(init.body).get("assertion");
+      const [h, p, s] = jwtStr.split(".");
+      const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", sa.publicKey, Buffer.from(s, "base64url"), new TextEncoder().encode(h + "." + p));
+      assert.ok(ok, "firma del JWT de Google");
+      assert.match(JSON.parse(Buffer.from(p, "base64url")).scope, /spreadsheets\.readonly/);
+      return new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }));
+    }
+    assert.equal(init.headers.Authorization, "Bearer tok");
+    return new Response(JSON.stringify({ valueRanges: [{ values: parseCSV(CSV) }, { values: parseCSV(PROG) }] }));
+  };
+  const { readSheet } = await import("../src/worker.js");
+  const [rows, prog] = await readSheet(e, fake);
+  assert.equal(toClients(rows).length, 2);
+  assert.equal(toPrograms(prog).length, 2);
+  assert.ok(calls.some((u) => u.includes("/spreadsheets/SID/values:batchGet") && u.includes("Programas")));
+});

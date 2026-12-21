@@ -86,20 +86,18 @@ export async function accessUser(request, env, fetcher = fetch, now = Date.now()
 
 async function handleClients(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!env.SHEET_CSV_URL) return json({ error: "not_configured" }, 500);
+  if (!env.GOOGLE_SA_KEY && !env.SHEET_CSV_URL) return json({ error: "not_configured" }, 500);
   const user = await accessUser(request, env);
   if (!user) return json({ error: "session_expired" }, 401);
 
-  const tabUrl = (gid) => (gid ? env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true" : env.SHEET_CSV_URL);
-  const get = (u) => fetch(u, { cf: { cacheTtl: 30, cacheEverything: true } });
-  const [sheet, progSheet] = await Promise.all([
-    get(tabUrl(env.CLIENTS_GID)),
-    env.PROGRAMS_GID ? get(tabUrl(env.PROGRAMS_GID)) : Promise.resolve(null),
-  ]);
-  if (!sheet.ok) return json({ error: "sheet_unreachable" }, 502);
-
-  const clients = toClients(parseCSV(await sheet.text()));
-  const programs = progSheet && progSheet.ok ? toPrograms(parseCSV(await progSheet.text())) : [];
+  let rows, progRows;
+  try {
+    [rows, progRows] = await readSheet(env);
+  } catch (e) {
+    return json({ error: "sheet_unreachable" }, 502);
+  }
+  const clients = toClients(rows);
+  const programs = progRows ? toPrograms(progRows) : [];
   const owners = String(env.OWNERS || "Amy,Jorge").split(",").map((s) => s.trim()).filter(Boolean);
   const sheetEditUrl = /^https:\/\/docs\.google\.com\//.test(env.SHEET_EDIT_URL || "") ? env.SHEET_EDIT_URL : "";
 
@@ -109,23 +107,67 @@ async function handleClients(request, env) {
 // Diagnóstico sin datos, solo con sesión iniciada.
 async function handleStatus(request, env) {
   if (!(await accessUser(request, env))) return json({ error: "session_expired" }, 401);
-  const out = { access: true, sheetSet: !!env.SHEET_CSV_URL, sheetOk: false, programsOk: false };
-  if (env.SHEET_CSV_URL) {
-    const tab = (gid) => env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true";
-    try {
-      const r = await fetch(env.CLIENTS_GID ? tab(env.CLIENTS_GID) : env.SHEET_CSV_URL);
-      const txt = r.ok ? await r.text() : "";
-      out.sheetOk = r.ok && /emprendedor|entrepreneur/i.test(txt.slice(0, 300));
-      out.columns = (txt.split(/\r?\n/)[0] || "").split(",").length;
-      if (env.PROGRAMS_GID) {
-        const pr = await fetch(tab(env.PROGRAMS_GID));
-        out.programsOk = pr.ok && /programa|program/i.test((await pr.text()).slice(0, 200));
-      }
-    } catch (e) {
-      out.error = String((e && e.message) || e);
-    }
+  const out = { access: true, mode: env.GOOGLE_SA_KEY ? "sheets_api" : "csv", sheetOk: false, programsOk: false };
+  try {
+    const [rows, prog] = await readSheet(env);
+    out.sheetOk = /emprendedor|entrepreneur/i.test((rows[0] || []).join(","));
+    out.columns = (rows[0] || []).length;
+    out.programsOk = !!prog && /programa|program/i.test((prog[0] || []).join(","));
+  } catch (e) {
+    out.error = String((e && e.message) || e);
   }
   return json(out);
+}
+
+// ---------- lectura del Google Sheet ----------
+// Modo privado: cuenta de servicio de Google (secreto GOOGLE_SA_KEY) con permiso de solo lectura al Sheet.
+// Modo anterior: CSV publicado (SHEET_CSV_URL). Se usa solo si no hay cuenta de servicio.
+
+export async function readSheet(env, fetcher = fetch) {
+  if (env.GOOGLE_SA_KEY) {
+    const token = await googleToken(env, fetcher);
+    const ranges = [env.CLIENTS_TAB || "Untitled"].concat(env.PROGRAMS_TAB ? [env.PROGRAMS_TAB] : []);
+    const qs = ranges.map((r) => "ranges=" + encodeURIComponent("'" + r.replace(/'/g, "''") + "'")).join("&");
+    const r = await fetcher("https://sheets.googleapis.com/v4/spreadsheets/" + env.SHEET_ID + "/values:batchGet?" + qs, {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!r.ok) throw new Error("sheets_api_" + r.status);
+    const vr = (await r.json()).valueRanges || [];
+    return [(vr[0] && vr[0].values) || [], env.PROGRAMS_TAB ? (vr[1] && vr[1].values) || [] : null];
+  }
+  const tabUrl = (gid) => (gid ? env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true" : env.SHEET_CSV_URL);
+  const get = (u) => fetcher(u, { cf: { cacheTtl: 30, cacheEverything: true } });
+  const [sheet, prog] = await Promise.all([get(tabUrl(env.CLIENTS_GID)), env.PROGRAMS_GID ? get(tabUrl(env.PROGRAMS_GID)) : Promise.resolve(null)]);
+  if (!sheet.ok) throw new Error("csv_" + sheet.status);
+  return [parseCSV(await sheet.text()), prog && prog.ok ? parseCSV(await prog.text()) : null];
+}
+
+let gTok = { value: "", exp: 0 };
+const b64urlStr = (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function googleToken(env, fetcher) {
+  if (gTok.value && gTok.exp - 60000 > Date.now()) return gTok.value;
+  const sa = JSON.parse(env.GOOGLE_SA_KEY);
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64urlStr(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = b64urlStr(JSON.stringify({
+    iss: sa.client_email, scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  }));
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(head + "." + claims));
+  const jwt = head + "." + claims + "." + btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const r = await fetcher("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + jwt,
+  });
+  if (!r.ok) throw new Error("google_token_" + r.status);
+  const j = await r.json();
+  gTok = { value: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return gTok.value;
 }
 
 // ---------- helpers ----------
