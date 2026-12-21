@@ -79,6 +79,17 @@
   .gate button:disabled { opacity: .6; cursor: wait; }
   .err { color: var(--red); font-weight: 700; font-size: 14px; min-height: 20px; margin-top: 12px; }
   .demo { display: inline-block; margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+  .programs { margin-top: 48px; padding-top: 28px; border-top: 2px solid var(--purple); }
+  .sec-head h2 { margin: 0; font-size: 24px; font-weight: 800; }
+  .sec-head small { display: block; color: var(--muted); font-size: 14px; font-weight: 600; margin-top: 4px; }
+  .prog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 18px; }
+  .prog { border: 1.5px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .prog-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .prog h3 { margin: 0; font-size: 18px; font-weight: 800; }
+  .pms { display: flex; gap: 22px; margin-top: 14px; flex-wrap: wrap; }
+  .pm b { display: block; font-size: 28px; font-weight: 800; color: var(--purple); line-height: 1; letter-spacing: -.02em; }
+  .pm span { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 6px; }
+  .prog-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
   footer { margin-top: 48px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .lock { background: none; border: 0; font: inherit; color: var(--purple); font-weight: 700; cursor: pointer; padding: 0; }
 
@@ -112,6 +123,7 @@
       active: (n) => n + (n === 1 ? ' activo' : ' activos'), total: (n) => n + ' en total',
       empty: 'Todavía no hay emprendedores asignados', noNext: 'Sin próximo paso', late: 'Vencido',
       foot: 'Se actualiza solo cada minuto desde el Google Sheet del equipo.', logout: 'Cerrar sesión', locale: 'es-MX',
+      programs: 'Programas', programsSub: 'Se cuentan aparte: totales por programa, no por persona.', events: 'Eventos', cohorts: 'Cohortes', founders: 'Emprendedores', attendees: 'Asistentes', periods: (n) => n + (n === 1 ? ' periodo' : ' periodos'), pending: 'Pendiente de llenar',
     },
     en: {
       gateTitle: 'Team access', gateText: 'Enter the PIN to see the dashboard.', enter: 'Enter',
@@ -121,6 +133,7 @@
       active: (n) => n + ' active', total: (n) => n + ' total',
       empty: 'No entrepreneurs assigned yet', noNext: 'No next step', late: 'Overdue',
       foot: 'Updates every minute from the team Google Sheet.', logout: 'Log out', locale: 'en-US',
+      programs: 'Programs', programsSub: 'Counted separately: totals per program, not per person.', events: 'Events', cohorts: 'Cohorts', founders: 'Entrepreneurs', attendees: 'Attendees', periods: (n) => n + (n === 1 ? ' period' : ' periods'), pending: 'Not filled in yet',
     },
   };
   let lang = (() => { try { return localStorage.getItem('ci_lang') || 'es'; } catch (_) { return 'es'; } })();
@@ -157,7 +170,7 @@
   }
   const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   const fmt = (d) => d.toLocaleDateString(t().locale, { day: 'numeric', month: 'short' });
-  const isDone = (c) => /gradu|cerrad|inactiv|closed|done|alumni/.test(norm(c.status));
+  const isDone = (c) => /gradu|cerrad|inactiv|closed|done|alumni|walk/.test(norm(c.status));
 
   // ---------- PIN gate ----------
   function showGate(msg = '') {
@@ -223,6 +236,30 @@
       </article>`;
   }
 
+  function programsHtml(list) {
+    if (!list.length) return '';
+    const groups = [];
+    const byName = new Map();
+    list.forEach((p) => {
+      const k = norm(p.program);
+      if (!byName.has(k)) { const g = { name: p.program, rows: [] }; byName.set(k, g); groups.push(g); }
+      byName.get(k).rows.push(p);
+    });
+    const sum = (rows, f) => { const v = rows.map((r) => r[f]).filter((n) => n !== null && n !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+    const cell = (n, label) => `<div class="pm"><b>${n === null ? '—' : n.toLocaleString(t().locale)}</b><span>${label}</span></div>`;
+    const cards = groups.map((g) => {
+      const isCohort = /innovation|itx/.test(norm(g.name));
+      const ev = sum(g.rows, 'events'), fo = sum(g.rows, 'founders'), at = sum(g.rows, 'attendees');
+      const empty = fo === null && at === null;
+      return `<article class="prog">
+          <div class="prog-top"><h3>${esc(g.name)}</h3><span class="pill">${t().periods(g.rows.length)}</span></div>
+          <div class="pms">${cell(ev, isCohort ? t().cohorts : t().events)}${cell(fo, t().founders)}${at !== null || !isCohort ? cell(at, t().attendees) : ''}</div>
+          ${empty ? `<p class="prog-note">${t().pending}</p>` : ''}
+        </article>`;
+    }).join('');
+    return `<section class="programs"><div class="sec-head"><h2>${t().programs}</h2><small>${t().programsSub}</small></div><div class="prog-grid">${cards}</div></section>`;
+  }
+
   function render(data) {
     lastData = data;
     const owners = data.owners && data.owners.length ? data.owners : ['Amy', 'Jorge'];
@@ -275,6 +312,7 @@
           <div class="stat ${late ? 'alert' : ''}"><b>${late}</b><span>${t().sLate}</span></div>
         </div>
         <div class="cols">${cols}</div>
+        ${programsHtml(data.programs || [])}
         <footer>
           <span>${t().foot}</span>
           ${DEMO ? '' : '<button class="lock" id="lock">' + t().logout + '</button>'}

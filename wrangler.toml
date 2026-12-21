@@ -15,6 +15,9 @@ binding = "ASSETS"
 [vars]
 # Nombres de las columnas del dashboard (en el orden en que aparecen).
 OWNERS = "Amy,Jorge"
+# Pestañas del Google Sheet (el número gid=... de la URL de cada pestaña)
+CLIENTS_GID = "125210186"
+PROGRAMS_GID = "1834620389"
 
 # Secretos (NO van aquí, se cargan con wrangler):
 #   npx wrangler secret put PIN            -> el PIN de acceso (usa 6 dígitos o más)

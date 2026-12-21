@@ -87,7 +87,49 @@
       "nextStep": "Retomar en enero",
       "followUp": "2027-01-12",
       "lastContact": "2026-11-30"
+    },
+    {
+      "entrepreneur": "Walk-in",
+      "business": "",
+      "owner": "Amy",
+      "stage": "",
+      "status": "Walk-in",
+      "industry": "",
+      "program": "Business Consulting",
+      "nextStep": "",
+      "followUp": "",
+      "lastContact": "2026-12-10"
     }
   ],
-  "updatedAt": "2026-12-21T17:17:30.782Z"
+  "updatedAt": "2026-12-21T17:17:30.782Z",
+  "programs": [
+    {
+      "program": "1MC",
+      "period": "Ejemplo A",
+      "events": 1,
+      "founders": 2,
+      "attendees": 75
+    },
+    {
+      "program": "1MC",
+      "period": "Ejemplo B",
+      "events": 2,
+      "founders": 4,
+      "attendees": 116
+    },
+    {
+      "program": "InnovationTX",
+      "period": "Ejemplo",
+      "events": 1,
+      "founders": null,
+      "attendees": null
+    },
+    {
+      "program": "Latina Hope",
+      "period": "Ejemplo",
+      "events": 1,
+      "founders": null,
+      "attendees": null
+    }
+  ]
 }

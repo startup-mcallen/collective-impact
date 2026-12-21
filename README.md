@@ -29,6 +29,16 @@ El Worker solo responde en `/collectiveimpact*`, así que el resto del portfolio
 
 > Ojo: un Sheet publicado en CSV lo puede abrir quien tenga ese link exacto. Por eso el link solo se guarda como secreto del Worker y no aparece en el código ni en la página. No lo compartas.
 
+### Pestaña "Programas"
+Latina Hope, InnovationTX y 1MC no se cuentan por persona sino como totales. Van en la pestaña **Programas**:
+
+| Programa | Periodo | Eventos | Emprendedores | Asistentes | Notas |
+|---|---|---|---|---|---|
+
+Una fila por evento, cohorte o mes. El dashboard suma por programa. El `gid` de cada pestaña está en `wrangler.toml` (`CLIENTS_GID`, `PROGRAMS_GID`).
+
+Walk-ins: escribe `Walk-in` en Emprendedor y en Estatus; salen atenuados y no cuentan como activos.
+
 ## 2. Deploy en Cloudflare
 
 Requisitos: Node 18+, la cuenta de Cloudflare donde está soloamy.com.

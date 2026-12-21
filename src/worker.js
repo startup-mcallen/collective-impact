@@ -43,15 +43,20 @@ async function handleClients(request, env) {
     return json({ error: "bad_pin" }, 401);
   }
 
-  const sheet = await fetch(env.SHEET_CSV_URL, { cf: { cacheTtl: 30, cacheEverything: true } });
+  const tabUrl = (gid) => (gid ? env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true" : env.SHEET_CSV_URL);
+  const get = (url) => fetch(url, { cf: { cacheTtl: 30, cacheEverything: true } });
+  const [sheet, progSheet] = await Promise.all([
+    get(tabUrl(env.CLIENTS_GID)),
+    env.PROGRAMS_GID ? get(tabUrl(env.PROGRAMS_GID)) : Promise.resolve(null),
+  ]);
   if (!sheet.ok) {
     return json({ error: "sheet_unreachable" }, 502);
   }
-  const rows = parseCSV(await sheet.text());
-  const clients = toClients(rows);
+  const clients = toClients(parseCSV(await sheet.text()));
+  const programs = progSheet && progSheet.ok ? toPrograms(parseCSV(await progSheet.text())) : [];
   const owners = String(env.OWNERS || "Amy,Jorge").split(",").map((s) => s.trim()).filter(Boolean);
 
-  return json({ owners, clients, updatedAt: new Date().toISOString() });
+  return json({ owners, clients, programs, updatedAt: new Date().toISOString() });
 }
 
 // ---------- helpers ----------
@@ -135,4 +140,34 @@ export function toClients(rows) {
     }
     return o;
   }).filter((c) => c.entrepreneur || c.business);
+}
+
+// Pestaña "Programas": Programa, Periodo, Eventos, Emprendedores, Asistentes, Notas
+const PROGRAM_FIELDS = {
+  program: ["programa", "program"],
+  period: ["periodo", "period", "edicion", "cohorte", "cohort"],
+  events: ["eventos", "events", "sesiones", "sessions", "cohortes", "cohorts"],
+  founders: ["emprendedores", "entrepreneurs", "participantes", "participants", "speakers", "presentadores"],
+  attendees: ["asistentes", "attendees"],
+  notes: ["notas", "notes"],
+};
+
+export function toPrograms(rows) {
+  if (!rows.length) return [];
+  const header = rows[0].map(norm);
+  const idx = {};
+  for (const [key, names] of Object.entries(PROGRAM_FIELDS)) {
+    idx[key] = header.findIndex((h) => names.includes(h));
+  }
+  const num = (v) => {
+    const n = parseFloat(String(v || "").replace(/[^0-9.]/g, ""));
+    return Number.isFinite(n) ? n : null;
+  };
+  return rows.slice(1).map((r) => ({
+    program: idx.program >= 0 ? String(r[idx.program] || "").trim() : "",
+    period: idx.period >= 0 ? String(r[idx.period] || "").trim() : "",
+    events: idx.events >= 0 ? num(r[idx.events]) : null,
+    founders: idx.founders >= 0 ? num(r[idx.founders]) : null,
+    attendees: idx.attendees >= 0 ? num(r[idx.attendees]) : null,
+  })).filter((p) => p.program);
 }
