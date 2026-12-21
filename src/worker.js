@@ -1,9 +1,31 @@
 // Collective Impact CRM · Cloudflare Worker
-// - Sirve el dashboard estático en /collectiveimpact/
-// - /collectiveimpact/api/clients valida el PIN y lee el Google Sheet del lado del servidor,
-//   así el link del Sheet nunca llega al navegador.
+// - Sirve el dashboard estático en /collectiveimpact/ con headers de seguridad.
+// - /api/session cambia el PIN por una sesión firmada de 12 horas (el PIN no se guarda en el navegador).
+// - /api/clients lee el Google Sheet del lado del servidor; el link del Sheet nunca llega al navegador.
+// - Límite de intentos de PIN por IP (binding PIN_LIMITER en wrangler.toml).
 
 const BASE = "/collectiveimpact";
+const SESSION_HOURS = 12;
+
+const SECURITY_HEADERS = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self' https://static.cloudflareinsights.com",
+    "style-src 'self' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self' https://cloudflareinsights.com",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+  ].join("; "),
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=31536000",
+  "X-Robots-Tag": "noindex, nofollow",
+};
 
 export default {
   async fetch(request, env) {
@@ -13,22 +35,96 @@ export default {
     if (path === BASE) {
       return Response.redirect(url.origin + BASE + "/", 301);
     }
-    if (path === BASE + "/api/clients") {
-      return handleClients(request, env);
-    }
-    if (path === BASE + "/api/status") {
-      return handleStatus(env);
-    }
+    if (path === BASE + "/api/session") return handleSession(request, env);
+    if (path === BASE + "/api/clients") return handleClients(request, env);
+    if (path === BASE + "/api/status") return handleStatus(request, env);
+
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, res);
-    out.headers.set("X-Robots-Tag", "noindex, nofollow");
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
     return out;
   },
 };
 
-// Diagnóstico sin datos: dice si el PIN y el Sheet están configurados y si el Sheet responde.
-async function handleStatus(env) {
-  const out = { pinSet: !!env.PIN, sheetSet: !!env.SHEET_CSV_URL, sheetOk: false, programsOk: false };
+// ---------- sesión ----------
+
+const enc = new TextEncoder();
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function hmacKey(env) {
+  // La llave sale del PIN: si cambias el PIN, todas las sesiones abiertas se cierran.
+  return crypto.subtle.importKey("raw", enc.encode("ci-session:" + String(env.PIN).trim()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+}
+
+export async function makeToken(env, now = Date.now()) {
+  const exp = String(now + SESSION_HOURS * 3600 * 1000);
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(exp));
+  return exp + "." + b64url(sig);
+}
+
+export async function checkToken(env, token, now = Date.now()) {
+  const [exp, sig] = String(token || "").split(".");
+  if (!exp || !sig || !/^\d+$/.test(exp) || +exp < now) return false;
+  const good = b64url(await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(exp)));
+  return sameSecret(sig, good);
+}
+
+async function bodyOf(request) {
+  try { return await request.json(); } catch (_) { return {}; }
+}
+
+async function authorized(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  return env.PIN && (await checkToken(env, token));
+}
+
+async function handleSession(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!env.PIN) return json({ error: "not_configured" }, 500);
+
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (env.PIN_LIMITER) {
+    const { success } = await env.PIN_LIMITER.limit({ key: "pin:" + ip });
+    if (!success) return json({ error: "too_many_attempts" }, 429);
+  }
+
+  const body = await bodyOf(request);
+  const pin = String(body.pin || "").trim();
+  if (!(await sameSecret(pin, String(env.PIN).trim()))) {
+    await new Promise((r) => setTimeout(r, 900));
+    return json({ error: "bad_pin" }, 401);
+  }
+  return json({ token: await makeToken(env), hours: SESSION_HOURS });
+}
+
+// ---------- datos ----------
+
+async function handleClients(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!env.PIN || !env.SHEET_CSV_URL) return json({ error: "not_configured" }, 500);
+  if (!(await authorized(request, env))) return json({ error: "session_expired" }, 401);
+
+  const tabUrl = (gid) => (gid ? env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true" : env.SHEET_CSV_URL);
+  const get = (u) => fetch(u, { cf: { cacheTtl: 30, cacheEverything: true } });
+  const [sheet, progSheet] = await Promise.all([
+    get(tabUrl(env.CLIENTS_GID)),
+    env.PROGRAMS_GID ? get(tabUrl(env.PROGRAMS_GID)) : Promise.resolve(null),
+  ]);
+  if (!sheet.ok) return json({ error: "sheet_unreachable" }, 502);
+
+  const clients = toClients(parseCSV(await sheet.text()));
+  const programs = progSheet && progSheet.ok ? toPrograms(parseCSV(await progSheet.text())) : [];
+  const owners = String(env.OWNERS || "Amy,Jorge").split(",").map((s) => s.trim()).filter(Boolean);
+  const sheetEditUrl = /^https:\/\/docs\.google\.com\//.test(env.SHEET_EDIT_URL || "") ? env.SHEET_EDIT_URL : "";
+
+  return json({ owners, clients, programs, sheetEditUrl, updatedAt: new Date().toISOString() });
+}
+
+// Diagnóstico sin datos, solo con sesión iniciada.
+async function handleStatus(request, env) {
+  if (!(await authorized(request, env))) return json({ error: "session_expired" }, 401);
+  const out = { pinSet: !!env.PIN, sheetSet: !!env.SHEET_CSV_URL, sheetOk: false, programsOk: false, limiter: !!env.PIN_LIMITER };
   if (env.SHEET_CSV_URL) {
     const tab = (gid) => env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true";
     try {
@@ -36,53 +132,15 @@ async function handleStatus(env) {
       const txt = r.ok ? await r.text() : "";
       out.sheetOk = r.ok && /emprendedor|entrepreneur/i.test(txt.slice(0, 300));
       out.columns = (txt.split(/\r?\n/)[0] || "").split(",").length;
-      out.hasSummary = /resumen|summary/i.test(txt.split(/\r?\n/)[0] || "");
-      out.sheetStatus = r.status;
       if (env.PROGRAMS_GID) {
-        const p = await fetch(tab(env.PROGRAMS_GID));
-        out.programsOk = p.ok && /programa|program/i.test((await p.text()).slice(0, 200));
+        const pr = await fetch(tab(env.PROGRAMS_GID));
+        out.programsOk = pr.ok && /programa|program/i.test((await pr.text()).slice(0, 200));
       }
     } catch (e) {
-      out.error = String(e && e.message || e);
+      out.error = String((e && e.message) || e);
     }
   }
   return json(out);
-}
-
-async function handleClients(request, env) {
-  if (request.method !== "POST") {
-    return json({ error: "method_not_allowed" }, 405);
-  }
-  if (!env.PIN || !env.SHEET_CSV_URL) {
-    return json({ error: "not_configured" }, 500);
-  }
-
-  let pin = "";
-  try {
-    const body = await request.json();
-    pin = String(body.pin || "").trim();
-  } catch (_) {}
-
-  if (!(await sameSecret(pin, String(env.PIN).trim()))) {
-    // Pequeña pausa para frenar intentos repetidos.
-    await new Promise((r) => setTimeout(r, 900));
-    return json({ error: "bad_pin" }, 401);
-  }
-
-  const tabUrl = (gid) => (gid ? env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true" : env.SHEET_CSV_URL);
-  const get = (url) => fetch(url, { cf: { cacheTtl: 30, cacheEverything: true } });
-  const [sheet, progSheet] = await Promise.all([
-    get(tabUrl(env.CLIENTS_GID)),
-    env.PROGRAMS_GID ? get(tabUrl(env.PROGRAMS_GID)) : Promise.resolve(null),
-  ]);
-  if (!sheet.ok) {
-    return json({ error: "sheet_unreachable" }, 502);
-  }
-  const clients = toClients(parseCSV(await sheet.text()));
-  const programs = progSheet && progSheet.ok ? toPrograms(parseCSV(await progSheet.text())) : [];
-  const owners = String(env.OWNERS || "Amy,Jorge").split(",").map((s) => s.trim()).filter(Boolean);
-
-  return json({ owners, clients, programs, updatedAt: new Date().toISOString() });
 }
 
 // ---------- helpers ----------
@@ -94,12 +152,12 @@ function json(data, status = 200) {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex, nofollow",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
 
-async function sameSecret(a, b) {
-  const enc = new TextEncoder();
+export async function sameSecret(a, b) {
   const [ha, hb] = await Promise.all([
     crypto.subtle.digest("SHA-256", enc.encode(a)),
     crypto.subtle.digest("SHA-256", enc.encode(String(b))),

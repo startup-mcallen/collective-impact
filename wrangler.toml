@@ -11,6 +11,17 @@ routes = [
 [assets]
 directory = "./public"
 binding = "ASSETS"
+# El Worker corre primero para poner headers de seguridad en todas las respuestas.
+run_worker_first = true
+
+# Máximo 5 intentos de PIN por minuto por IP.
+[[ratelimits]]
+name = "PIN_LIMITER"
+namespace_id = "4207"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
 
 [vars]
 # Nombres de las columnas del dashboard (en el orden en que aparecen).
@@ -22,3 +33,4 @@ PROGRAMS_GID = "1834620389"
 # Secretos (NO van aquí, se cargan con wrangler):
 #   npx wrangler secret put PIN            -> el PIN de acceso (usa 6 dígitos o más)
 #   npx wrangler secret put SHEET_CSV_URL  -> link CSV publicado del Google Sheet
+#   npx wrangler secret put SHEET_EDIT_URL -> link de edición del Sheet (botón "Abrir Sheet")
