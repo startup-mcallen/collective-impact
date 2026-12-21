@@ -1,0 +1,138 @@
+// Collective Impact CRM · Cloudflare Worker
+// - Sirve el dashboard estático en /collectiveimpact/
+// - /collectiveimpact/api/clients valida el PIN y lee el Google Sheet del lado del servidor,
+//   así el link del Sheet nunca llega al navegador.
+
+const BASE = "/collectiveimpact";
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (path === BASE) {
+      return Response.redirect(url.origin + BASE + "/", 301);
+    }
+    if (path === BASE + "/api/clients") {
+      return handleClients(request, env);
+    }
+    const res = await env.ASSETS.fetch(request);
+    const out = new Response(res.body, res);
+    out.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return out;
+  },
+};
+
+async function handleClients(request, env) {
+  if (request.method !== "POST") {
+    return json({ error: "method_not_allowed" }, 405);
+  }
+  if (!env.PIN || !env.SHEET_CSV_URL) {
+    return json({ error: "not_configured" }, 500);
+  }
+
+  let pin = "";
+  try {
+    const body = await request.json();
+    pin = String(body.pin || "");
+  } catch (_) {}
+
+  if (!(await sameSecret(pin, env.PIN))) {
+    // Pequeña pausa para frenar intentos repetidos.
+    await new Promise((r) => setTimeout(r, 900));
+    return json({ error: "bad_pin" }, 401);
+  }
+
+  const sheet = await fetch(env.SHEET_CSV_URL, { cf: { cacheTtl: 30, cacheEverything: true } });
+  if (!sheet.ok) {
+    return json({ error: "sheet_unreachable" }, 502);
+  }
+  const rows = parseCSV(await sheet.text());
+  const clients = toClients(rows);
+  const owners = String(env.OWNERS || "Amy,Jorge").split(",").map((s) => s.trim()).filter(Boolean);
+
+  return json({ owners, clients, updatedAt: new Date().toISOString() });
+}
+
+// ---------- helpers ----------
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
+
+async function sameSecret(a, b) {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(String(b))),
+  ]);
+  const x = new Uint8Array(ha);
+  const y = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+// CSV simple con soporte de comillas, comas y saltos de línea dentro de celdas.
+export function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; }
+        else inQuotes = false;
+      } else cell += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((v) => v.trim() !== ""));
+}
+
+const norm = (s) =>
+  String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+
+// Acepta encabezados en español o inglés.
+const FIELDS = {
+  entrepreneur: ["emprendedor", "emprendedora", "entrepreneur", "founder", "nombre", "name"],
+  business: ["negocio", "empresa", "business", "company"],
+  owner: ["responsable", "owner", "asignado", "acargode", "quienloatiende"],
+  stage: ["etapa", "stage"],
+  status: ["estatus", "status", "estado"],
+  industry: ["industria", "industry", "sector"],
+  program: ["programa", "program", "fuente", "source"],
+  nextStep: ["proximopaso", "nextstep", "siguientepaso"],
+  followUp: ["proximoseguimiento", "fechaseguimiento", "followup", "followupdate", "seguimiento"],
+  lastContact: ["ultimocontacto", "lastcontact"],
+};
+
+export function toClients(rows) {
+  if (!rows.length) return [];
+  const header = rows[0].map(norm);
+  const idx = {};
+  for (const [key, names] of Object.entries(FIELDS)) {
+    idx[key] = header.findIndex((h) => names.includes(h));
+  }
+  return rows.slice(1).map((r) => {
+    const o = {};
+    for (const key of Object.keys(FIELDS)) {
+      o[key] = idx[key] >= 0 ? String(r[idx[key]] || "").trim() : "";
+    }
+    return o;
+  }).filter((c) => c.entrepreneur || c.business);
+}

@@ -1,0 +1,93 @@
+{
+  "owners": [
+    "Amy",
+    "Jorge"
+  ],
+  "clients": [
+    {
+      "entrepreneur": "Ana Ejemplo",
+      "business": "Panadería Demo",
+      "owner": "Amy",
+      "stage": "Lanzamiento",
+      "status": "Activo",
+      "industry": "Comida",
+      "program": "1MC",
+      "nextStep": "Revisar precios, costos y menú",
+      "followUp": "2026-12-23",
+      "lastContact": "2026-12-15"
+    },
+    {
+      "entrepreneur": "Luis Muestra",
+      "business": "Taller Ficticio",
+      "owner": "Amy",
+      "stage": "Idea",
+      "status": "Activo",
+      "industry": "Servicios",
+      "program": "SCORE",
+      "nextStep": "Primera sesión de modelo de negocio",
+      "followUp": "2026-12-18",
+      "lastContact": "2026-12-10"
+    },
+    {
+      "entrepreneur": "Carla Prueba",
+      "business": "App de Prueba",
+      "owner": "Amy",
+      "stage": "Validación",
+      "status": "Activo",
+      "industry": "Tech",
+      "program": "Innovation Texas Demo Day",
+      "nextStep": "Practicar pitch de 3 minutos",
+      "followUp": "2027-01-06",
+      "lastContact": "2026-12-19"
+    },
+    {
+      "entrepreneur": "Diego Ejemplo",
+      "business": "Estudio Demo",
+      "owner": "Amy",
+      "stage": "Crecimiento",
+      "status": "Graduado",
+      "industry": "Creativo",
+      "program": "GEW McAllen",
+      "nextStep": "",
+      "followUp": "",
+      "lastContact": "2026-11-20"
+    },
+    {
+      "entrepreneur": "Sofía Ficticia",
+      "business": "Café de Muestra",
+      "owner": "Jorge",
+      "stage": "Lanzamiento",
+      "status": "Activo",
+      "industry": "Comida",
+      "program": "Latina Hope",
+      "nextStep": "Mandar lista de permisos de la ciudad",
+      "followUp": "2026-12-22",
+      "lastContact": "2026-12-17"
+    },
+    {
+      "entrepreneur": "Marco Prueba",
+      "business": "Logística Demo",
+      "owner": "Jorge",
+      "stage": "Crecimiento",
+      "status": "Activo",
+      "industry": "Logística",
+      "program": "SCORE",
+      "nextStep": "Intro con banco local",
+      "followUp": "2026-12-28",
+      "lastContact": "2026-12-12"
+    },
+    {
+      "entrepreneur": "Elena Ejemplo",
+      "business": "Boutique Ficticia",
+      "owner": "Jorge",
+      "stage": "Idea",
+      "status": "En pausa",
+      "industry": "Retail",
+      "program": "1MC",
+      "nextStep": "Retomar en enero",
+      "followUp": "2027-01-12",
+      "lastContact": "2026-11-30"
+    }
+  ],
+  "updatedAt": "2026-12-21T17:17:30.782Z"
+}

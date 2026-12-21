@@ -1,0 +1,63 @@
+# Collective Impact CRM
+
+Dashboard sencillo para dar seguimiento a los emprendedores que acompañamos Amy y Jorge.
+Vive en **soloamy.com/collectiveimpact**, protegido con PIN, y lee la información en vivo de un Google Sheet.
+
+- Fuente: Manrope · Colores: Palm Purple `#5B14D6` y blanco (Startup McAllen Brand Guidelines)
+- Se actualiza solo cada 60 segundos
+- El link del Sheet y el PIN viven como secretos en Cloudflare; nunca llegan al navegador
+
+## Cómo funciona
+
+```
+Navegador ──PIN──▶ Cloudflare Worker (soloamy.com/collectiveimpact*) ──▶ Google Sheet (CSV)
+```
+
+El Worker solo responde en `/collectiveimpact*`, así que el resto del portfolio en soloamy.com no se toca.
+
+## 1. El Google Sheet
+
+1. Crea un Sheet con estos encabezados (están en `docs/plantilla-sheet.csv`):
+
+   | Emprendedor | Negocio | Responsable | Etapa | Estatus | Industria | Programa | Próximo paso | Próximo seguimiento | Último contacto |
+   |---|---|---|---|---|---|---|---|---|---|
+
+   - **Responsable**: `Amy` o `Jorge` (así decide en qué columna sale)
+   - **Estatus**: `Activo`, `En pausa`, `Graduado` o `Cerrado` (Graduado y Cerrado salen atenuados)
+   - **Próximo seguimiento**: fecha `2027-01-08` o `1/8/2027`. Si ya pasó, sale en rojo como *Vencido*
+2. Archivo → Compartir → **Publicar en la web** → la hoja → formato **CSV** → Publicar. Copia el link.
+
+> Ojo: un Sheet publicado en CSV lo puede abrir quien tenga ese link exacto. Por eso el link solo se guarda como secreto del Worker y no aparece en el código ni en la página. No lo compartas.
+
+## 2. Deploy en Cloudflare
+
+Requisitos: Node 18+, la cuenta de Cloudflare donde está soloamy.com.
+
+```bash
+npm install
+npx wrangler login
+npx wrangler secret put PIN             # 6 dígitos o más
+npx wrangler secret put SHEET_CSV_URL   # pega el link CSV del paso 1
+npm run deploy
+```
+
+Listo: https://soloamy.com/collectiveimpact
+
+### Deploy automático desde GitHub (opcional)
+En Cloudflare → Workers & Pages → `collective-impact` → Settings → Builds → conecta este repo. Cada push a `main` despliega solo.
+
+## Vista de demo
+
+`https://soloamy.com/collectiveimpact/?demo` muestra el diseño con datos de ejemplo (sin PIN, sin datos reales).
+
+## Desarrollo local
+
+```bash
+echo 'PIN="123456"' > .dev.vars
+echo 'SHEET_CSV_URL="https://docs.google.com/..."' >> .dev.vars
+npm run dev   # http://localhost:8787/collectiveimpact/
+```
+
+## Cambiar las personas
+
+En `wrangler.toml`, `OWNERS = "Amy,Jorge"`. Agrega un nombre y aparece una columna nueva.

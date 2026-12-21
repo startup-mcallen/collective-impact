@@ -1,0 +1,21 @@
+name = "collective-impact"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Sirve el dashboard en soloamy.com/collectiveimpact sin tocar el resto del portfolio.
+routes = [
+  { pattern = "soloamy.com/collectiveimpact*", zone_name = "soloamy.com" },
+  { pattern = "www.soloamy.com/collectiveimpact*", zone_name = "soloamy.com" }
+]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+# Nombres de las columnas del dashboard (en el orden en que aparecen).
+OWNERS = "Amy,Jorge"
+
+# Secretos (NO van aquí, se cargan con wrangler):
+#   npx wrangler secret put PIN            -> el PIN de acceso (usa 6 dígitos o más)
+#   npx wrangler secret put SHEET_CSV_URL  -> link CSV publicado del Google Sheet

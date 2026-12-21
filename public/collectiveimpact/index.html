@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Collective Impact · Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --purple: #5B14D6;
+    --purple-soft: #F1EBFD;
+    --lav: #A98BFA;
+    --ink: #04021A;
+    --muted: #6B6589;
+    --line: #ECE8F6;
+    --bg: #FFFFFF;
+    --red: #C2262E;
+    --red-soft: #FDECEC;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Manrope', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 24px 64px; }
+
+  /* Header */
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; border-bottom: 2px solid var(--purple); padding-bottom: 24px; }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--purple); margin: 0 0 10px; }
+  h1 { font-size: clamp(28px, 4.4vw, 48px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; margin: 0; max-width: 760px; }
+  h1 em { font-style: normal; color: var(--purple); }
+  .live { display: inline-flex; align-items: center; gap: 8px; background: var(--purple); color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .14em; padding: 8px 14px; border-radius: 999px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+  .updated { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: right; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 28px 0 36px; }
+  .stat { border: 1.5px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .stat b { display: block; font-size: 36px; font-weight: 800; letter-spacing: -.02em; color: var(--purple); line-height: 1; }
+  .stat span { display: block; margin-top: 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .stat.alert b { color: var(--red); }
+
+  /* Columns */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .col-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--purple); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+  .col-head h2 { margin: 0; font-size: 24px; font-weight: 800; }
+  .col-head small { display: block; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .list { display: flex; flex-direction: column; gap: 12px; }
+
+  .card { border: 1.5px solid var(--line); border-radius: 18px; padding: 16px 18px; background: #fff; transition: border-color .15s; }
+  .card:hover { border-color: var(--lav); }
+  .card.done { opacity: .55; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .biz { font-weight: 800; font-size: 17px; margin: 0; }
+  .who { font-size: 14px; color: var(--muted); margin: 2px 0 0; font-weight: 500; }
+  .pill { white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--purple); background: var(--purple-soft); padding: 5px 10px; border-radius: 999px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .next { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .next p { margin: 0; }
+  .date { font-weight: 700; color: var(--purple); white-space: nowrap; font-size: 13px; }
+  .date.late { color: var(--red); background: var(--red-soft); padding: 2px 8px; border-radius: 6px; }
+  .empty { border: 1.5px dashed var(--line); border-radius: 18px; padding: 28px; text-align: center; color: var(--muted); font-weight: 600; }
+
+  /* PIN */
+  .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .gate-box { width: 100%; max-width: 360px; text-align: center; }
+  .gate-box h1 { font-size: 30px; margin-bottom: 8px; }
+  .gate-box p { color: var(--muted); margin: 0 0 24px; }
+  .gate input { width: 100%; font: inherit; font-size: 28px; font-weight: 800; letter-spacing: .4em; text-align: center; padding: 14px; border: 2px solid var(--line); border-radius: 16px; outline: none; color: var(--ink); }
+  .gate input:focus { border-color: var(--purple); }
+  .gate button { margin-top: 14px; width: 100%; font: inherit; font-weight: 800; font-size: 16px; padding: 14px; border: 0; border-radius: 16px; background: var(--purple); color: #fff; cursor: pointer; }
+  .gate button:disabled { opacity: .6; cursor: wait; }
+  .err { color: var(--red); font-weight: 700; font-size: 14px; min-height: 20px; margin-top: 12px; }
+  .demo { display: inline-block; margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+  footer { margin-top: 48px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .lock { background: none; border: 0; font: inherit; color: var(--purple); font-weight: 700; cursor: pointer; padding: 0; }
+
+  @media (max-width: 820px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .cols { grid-template-columns: 1fr; }
+    .updated { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+(() => {
+  const API = '/collectiveimpact/api/clients';
+  const REFRESH_MS = 60 * 1000;
+  const DEMO = window.CI_DEMO === true || new URLSearchParams(location.search).has('demo');
+  const app = document.getElementById('app');
+  let pin = '';
+  let timer = null;
+
+  const store = {
+    get() { try { return sessionStorage.getItem('ci_pin') || ''; } catch (_) { return ''; } },
+    set(v) { try { sessionStorage.setItem('ci_pin', v); } catch (_) {} },
+    clear() { try { sessionStorage.removeItem('ci_pin'); } catch (_) {} },
+  };
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+  function parseDate(s) {
+    if (!s) return null;
+    let m = String(s).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = String(s).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (m) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[1] - 1, +m[2]);
+    return null;
+  }
+  const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const fmt = (d) => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  const isDone = (c) => /gradu|cerrad|inactiv|closed|done/.test(norm(c.status));
+
+  // ---------- PIN gate ----------
+  function showGate(msg = '') {
+    clearInterval(timer);
+    app.innerHTML = `
+      <div class="gate"><form class="gate-box" id="gate">
+        <p class="eyebrow">Collective Impact</p>
+        <h1>Acceso del equipo</h1>
+        <p>Escribe el PIN para ver el dashboard.</p>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN" autofocus>
+        <button id="go" type="submit">Entrar</button>
+        <div class="err">${esc(msg)}</div>
+      </form></div>`;
+    document.getElementById('gate').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('go');
+      btn.disabled = true;
+      pin = document.getElementById('pin').value.trim();
+      await load(true);
+    });
+  }
+
+  // ---------- Data ----------
+  async function load(fromGate = false) {
+    if (DEMO) {
+      const data = window.CI_DEMO_DATA || await fetch('demo.json').then((r) => r.json());
+      render(data); return;
+    }
+    try {
+      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+      if (res.status === 401) { store.clear(); showGate(fromGate ? 'PIN incorrecto' : ''); return; }
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
+      store.set(pin);
+      render(await res.json());
+      if (!timer) timer = setInterval(() => load(), REFRESH_MS);
+    } catch (err) {
+      if (fromGate) showGate('No se pudo cargar la información (' + err.message + ')');
+    }
+  }
+
+  // ---------- Render ----------
+  function card(c) {
+    const d = parseDate(c.followUp);
+    const late = d && d < today() && !isDone(c);
+    const meta = [c.industry, c.program, c.status].filter(Boolean).map(esc).join(' · ');
+    return `
+      <article class="card ${isDone(c) ? 'done' : ''}">
+        <div class="card-top">
+          <div>
+            <p class="biz">${esc(c.business || c.entrepreneur)}</p>
+            ${c.business && c.entrepreneur ? `<p class="who">${esc(c.entrepreneur)}</p>` : ''}
+          </div>
+          ${c.stage ? `<span class="pill">${esc(c.stage)}</span>` : ''}
+        </div>
+        ${meta ? `<div class="meta">${meta}</div>` : ''}
+        ${c.nextStep || d ? `
+          <div class="next">
+            <p>${c.nextStep ? esc(c.nextStep) : '<span style="color:var(--muted)">Sin próximo paso</span>'}</p>
+            ${d ? `<span class="date ${late ? 'late' : ''}">${late ? 'Vencido · ' : ''}${fmt(d)}</span>` : ''}
+          </div>` : ''}
+      </article>`;
+  }
+
+  function render(data) {
+    const owners = data.owners && data.owners.length ? data.owners : ['Amy', 'Jorge'];
+    const clients = data.clients || [];
+    const t = today();
+    const in7 = new Date(t); in7.setDate(t.getDate() + 7);
+    const active = clients.filter((c) => !isDone(c));
+    const dueWeek = active.filter((c) => { const d = parseDate(c.followUp); return d && d >= t && d <= in7; }).length;
+    const late = active.filter((c) => { const d = parseDate(c.followUp); return d && d < t; }).length;
+
+    const sortKey = (c) => {
+      if (isDone(c)) return 9e15;
+      const d = parseDate(c.followUp);
+      return d ? d.getTime() : 8e15;
+    };
+
+    const cols = owners.map((o) => {
+      const mine = clients.filter((c) => norm(c.owner) === norm(o)).sort((a, b) => sortKey(a) - sortKey(b));
+      const act = mine.filter((c) => !isDone(c)).length;
+      return `
+        <section>
+          <div class="col-head">
+            <div class="avatar">${esc(o[0] || '?')}</div>
+            <div><h2>${esc(o)}</h2><small>${act} activo${act === 1 ? '' : 's'} · ${mine.length} en total</small></div>
+          </div>
+          <div class="list">${mine.length ? mine.map(card).join('') : '<div class="empty">Todavía no hay emprendedores asignados</div>'}</div>
+        </section>`;
+    }).join('');
+
+    const updated = new Date(data.updatedAt || Date.now()).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+
+    app.innerHTML = `
+      <div class="wrap">
+        <header>
+          <div>
+            <p class="eyebrow">Collective Impact · McAllen</p>
+            <h1>Los emprendedores que <em>estamos ayudando</em></h1>
+          </div>
+          <div>
+            <span class="live"><span class="dot"></span>LIVE</span>
+            <div class="updated">Actualizado ${esc(updated)}</div>
+            ${DEMO ? '<div class="updated"><span class="demo">Datos de ejemplo</span></div>' : ''}
+          </div>
+        </header>
+        <div class="stats">
+          <div class="stat"><b>${clients.length}</b><span>Emprendedores</span></div>
+          <div class="stat"><b>${active.length}</b><span>Activos</span></div>
+          <div class="stat"><b>${dueWeek}</b><span>Seguimientos esta semana</span></div>
+          <div class="stat ${late ? 'alert' : ''}"><b>${late}</b><span>Seguimientos vencidos</span></div>
+        </div>
+        <div class="cols">${cols}</div>
+        <footer>
+          <span>Se actualiza solo cada minuto desde el Google Sheet del equipo.</span>
+          ${DEMO ? '' : '<button class="lock" id="lock">Cerrar sesión</button>'}
+        </footer>
+      </div>`;
+    const lock = document.getElementById('lock');
+    if (lock) lock.addEventListener('click', () => { store.clear(); pin = ''; showGate(); });
+  }
+
+  // ---------- Start ----------
+  if (DEMO) { load(); }
+  else {
+    pin = store.get();
+    if (pin) load(true); else showGate();
+  }
+})();
+</script>
+</body>
+</html>
