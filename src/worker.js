@@ -148,6 +148,8 @@ const FIELDS = {
   nextStep: ["proximopaso", "nextstep", "siguientepaso"],
   followUp: ["proximoseguimiento", "fechaseguimiento", "followup", "followupdate", "seguimiento"],
   lastContact: ["ultimocontacto", "lastcontact"],
+  naics: ["naics", "naicscode", "codigonaics"],
+  summary: ["resumen", "summary", "notas", "notes"],
 };
 
 export function toClients(rows) {

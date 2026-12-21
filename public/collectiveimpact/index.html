@@ -22,7 +22,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Manrope', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 24px 64px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 40px 24px 64px; }
 
   /* Header */
   header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; border-bottom: 2px solid var(--purple); padding-bottom: 24px; }
@@ -32,7 +32,7 @@
   .live { display: inline-flex; align-items: center; gap: 8px; background: var(--purple); color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .14em; padding: 8px 14px; border-radius: 999px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
-  .side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .hside { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
   .lang { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
   .gate .lang { margin-bottom: 20px; }
   .lang button, .gate .lang button { background: none; border: 0; font: inherit; color: var(--muted); cursor: pointer; padding: 2px 4px; width: auto; margin: 0; }
@@ -68,6 +68,31 @@
   .date.late { color: var(--red); background: var(--red-soft); padding: 2px 8px; border-radius: 6px; }
   .empty { border: 1.5px dashed var(--line); border-radius: 18px; padding: 28px; text-align: center; color: var(--muted); font-weight: 600; }
 
+  /* Layout + side panel */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
+  .side { position: sticky; top: 20px; border: 1.5px solid var(--line); border-radius: 20px; padding: 22px; background: #fff; max-height: calc(100vh - 40px); overflow: auto; }
+  .side-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+  .side-head h2 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.15; }
+  .side-head .eyebrow { margin-bottom: 6px; }
+  .x { background: var(--purple-soft); color: var(--purple); border: 0; width: 32px; height: 32px; border-radius: 50%; font-size: 20px; font-weight: 800; cursor: pointer; flex: none; }
+  .dl { margin: 0; border-top: 1px solid var(--line); }
+  .drow { display: grid; grid-template-columns: 150px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .drow dt { color: var(--muted); font-weight: 700; }
+  .drow dd { margin: 0; font-weight: 600; }
+  .drow a, .sum a { color: var(--purple); font-weight: 700; }
+  .muted { color: var(--muted); font-weight: 500; }
+  .sum h3 { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--purple); margin: 18px 0 8px; }
+  .sum p { margin: 0; font-size: 15px; line-height: 1.55; }
+  .ups { display: flex; flex-direction: column; gap: 8px; }
+  .up { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; font: inherit; cursor: pointer; }
+  .up:hover { border-color: var(--lav); }
+  .up-date { flex: none; width: 54px; font-size: 13px; font-weight: 800; color: var(--purple); }
+  .up-name { font-weight: 700; font-size: 14px; }
+  .up-name small { display: block; color: var(--muted); font-weight: 600; font-size: 12px; margin-top: 2px; }
+  .card { cursor: pointer; }
+  .card.sel { border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-soft); }
+  .card:focus-visible, .up:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+
   /* PIN */
   .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
   .gate-box { width: 100%; max-width: 360px; text-align: center; }
@@ -93,11 +118,15 @@
   footer { margin-top: 48px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .lock { background: none; border: 0; font: inherit; color: var(--purple); font-weight: 700; cursor: pointer; padding: 0; }
 
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { position: static; max-height: none; order: -1; }
+  }
   @media (max-width: 820px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
     .cols { grid-template-columns: 1fr; }
     .updated { text-align: left; }
-    .side { align-items: flex-start; }
+    .hside { align-items: flex-start; }
   }
 </style>
 </head>
@@ -113,6 +142,8 @@
   let pin = '';
   let timer = null;
   let lastData = null;
+  let selected = null;
+  const keyOf = (c) => [c.owner, c.entrepreneur, c.business, c.lastContact, c.followUp].join('|');
 
   const T = {
     es: {
@@ -123,6 +154,7 @@
       active: (n) => n + (n === 1 ? ' activo' : ' activos'), total: (n) => n + ' en total',
       empty: 'Todavía no hay emprendedores asignados', noNext: 'Sin próximo paso', late: 'Vencido',
       foot: 'Se actualiza solo cada minuto desde el Google Sheet del equipo.', logout: 'Cerrar sesión', locale: 'es-MX',
+      side: 'Próximos seguimientos', sideEmpty: 'No hay seguimientos agendados.', sideHint: 'Da clic en un emprendedor para ver su resumen.', close: 'Cerrar', fIndustry: 'Industria', fNaics: 'Código NAICS (recomendado)', fProgram: 'Programa', fStage: 'Etapa', fStatus: 'Estatus', fOwner: 'Responsable', fLast: 'Último contacto', fNext: 'Próximo seguimiento', fStep: 'Próximo paso', fSummary: 'Resumen', pendingNaics: 'Pendiente', lookup: 'Buscar en census.gov', noSummary: 'Todavía no hay resumen.',
       programs: 'Programas', programsSub: 'Se cuentan aparte: totales por programa, no por persona.', events: 'Eventos', cohorts: 'Cohortes', founders: 'Emprendedores', attendees: 'Asistentes', periods: (n) => n + (n === 1 ? ' periodo' : ' periodos'), pending: 'Pendiente de llenar',
     },
     en: {
@@ -133,6 +165,7 @@
       active: (n) => n + ' active', total: (n) => n + ' total',
       empty: 'No entrepreneurs assigned yet', noNext: 'No next step', late: 'Overdue',
       foot: 'Updates every minute from the team Google Sheet.', logout: 'Log out', locale: 'en-US',
+      side: 'Upcoming follow-ups', sideEmpty: 'No follow-ups scheduled.', sideHint: 'Click an entrepreneur to see their summary.', close: 'Close', fIndustry: 'Industry', fNaics: 'NAICS code (recommended)', fProgram: 'Program', fStage: 'Stage', fStatus: 'Status', fOwner: 'Owner', fLast: 'Last contact', fNext: 'Next follow-up', fStep: 'Next step', fSummary: 'Summary', pendingNaics: 'Pending', lookup: 'Look up on census.gov', noSummary: 'No summary yet.',
       programs: 'Programs', programsSub: 'Counted separately: totals per program, not per person.', events: 'Events', cohorts: 'Cohorts', founders: 'Entrepreneurs', attendees: 'Attendees', periods: (n) => n + (n === 1 ? ' period' : ' periods'), pending: 'Not filled in yet',
     },
   };
@@ -219,7 +252,7 @@
     const late = d && d < today() && !isDone(c);
     const meta = [c.industry, c.program, c.status].filter(Boolean).map(esc).join(' · ');
     return `
-      <article class="card ${isDone(c) ? 'done' : ''}">
+      <article class="card ${isDone(c) ? 'done' : ''} ${selected === keyOf(c) ? 'sel' : ''}" data-key="${esc(keyOf(c))}" tabindex="0" role="button">
         <div class="card-top">
           <div>
             <p class="biz">${esc(c.business || c.entrepreneur)}</p>
@@ -234,6 +267,41 @@
             ${d ? `<span class="date ${late ? 'late' : ''}">${late ? t().late + ' · ' : ''}${fmt(d)}</span>` : ''}
           </div>` : ''}
       </article>`;
+  }
+
+  function detailRow(label, value) {
+    return `<div class="drow"><dt>${label}</dt><dd>${value || '<span class="muted">—</span>'}</dd></div>`;
+  }
+
+  function sideHtml(clients) {
+    const c = selected ? clients.find((x) => keyOf(x) === selected) : null;
+    if (c) {
+      const d1 = parseDate(c.lastContact), d2 = parseDate(c.followUp);
+      const naics = c.naics
+        ? `<a href="https://www.census.gov/naics/?input=${encodeURIComponent(c.naics)}&year=2022&details=${encodeURIComponent(c.naics)}" target="_blank" rel="noopener">${esc(c.naics)}</a>`
+        : `<span class="muted">${t().pendingNaics}</span> · <a href="https://www.census.gov/naics/" target="_blank" rel="noopener">${t().lookup}</a>`;
+      return `<div class="side-head"><div><p class="eyebrow">${esc(c.owner)}</p><h2>${esc(c.business || c.entrepreneur)}</h2>${c.business && c.entrepreneur ? `<p class="who">${esc(c.entrepreneur)}</p>` : ''}</div>
+          <button type="button" class="x" id="close" aria-label="${t().close}">×</button></div>
+        <dl class="dl">
+          ${detailRow(t().fIndustry, esc(c.industry))}
+          ${detailRow(t().fNaics, naics)}
+          ${detailRow(t().fProgram, esc(c.program))}
+          ${detailRow(t().fStage, esc(c.stage))}
+          ${detailRow(t().fStatus, esc(c.status))}
+          ${detailRow(t().fLast, d1 ? fmt(d1) : '')}
+          ${detailRow(t().fNext, d2 ? fmt(d2) : '')}
+          ${detailRow(t().fStep, esc(c.nextStep))}
+        </dl>
+        <div class="sum"><h3>${t().fSummary}</h3><p>${c.summary ? esc(c.summary) : `<span class="muted">${t().noSummary}</span>`}</p></div>`;
+    }
+    const t0 = today();
+    const up = clients.filter((x) => { const d = parseDate(x.followUp); return d && d >= t0 && !isDone(x); })
+      .sort((a, b) => parseDate(a.followUp) - parseDate(b.followUp)).slice(0, 10);
+    const items = up.map((x) => `<button type="button" class="up" data-key="${esc(keyOf(x))}">
+        <span class="up-date">${fmt(parseDate(x.followUp))}</span>
+        <span class="up-name">${esc(x.business || x.entrepreneur)}<small>${esc(x.owner)}${x.nextStep ? ' · ' + esc(x.nextStep) : ''}</small></span></button>`).join('');
+    return `<div class="side-head"><div><h2>${t().side}</h2><p class="who">${t().sideHint}</p></div></div>
+      <div class="ups">${items || `<p class="muted">${t().sideEmpty}</p>`}</div>`;
   }
 
   function programsHtml(list) {
@@ -298,7 +366,7 @@
             <p class="eyebrow">Collective Impact · McAllen</p>
             <h1>${t().title}</h1>
           </div>
-          <div class="side">
+          <div class="hside">
             ${switcher()}
             <span class="live"><span class="dot"></span>LIVE</span>
             <div class="updated">${t().updated} ${esc(updated)}</div>
@@ -311,8 +379,13 @@
           <div class="stat"><b>${dueWeek}</b><span>${t().sWeek}</span></div>
           <div class="stat ${late ? 'alert' : ''}"><b>${late}</b><span>${t().sLate}</span></div>
         </div>
-        <div class="cols">${cols}</div>
-        ${programsHtml(data.programs || [])}
+        <div class="layout">
+          <div class="main">
+            <div class="cols">${cols}</div>
+            ${programsHtml(data.programs || [])}
+          </div>
+          <aside class="side ${selected ? 'open' : ''}" id="side">${sideHtml(clients)}</aside>
+        </div>
         <footer>
           <span>${t().foot}</span>
           ${DEMO ? '' : '<button type="button" class="lock" id="lock">' + t().logout + '</button>'}
@@ -320,6 +393,13 @@
       </div>`;
     const lock = document.getElementById('lock');
     bindSwitch(() => render(lastData));
+    const pick = (k) => { selected = (selected === k ? null : k); render(lastData); if (selected && window.innerWidth < 1100) { const sd = document.getElementById('side'); if (sd) sd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+    app.querySelectorAll('[data-key]').forEach((el) => {
+      el.addEventListener('click', () => pick(el.dataset.key));
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(el.dataset.key); } });
+    });
+    const cl = document.getElementById('close');
+    if (cl) cl.addEventListener('click', () => { selected = null; render(lastData); });
     if (lock) lock.addEventListener('click', () => { store.clear(); pin = ''; showGate(); });
   }
 
