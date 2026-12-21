@@ -16,12 +16,36 @@ export default {
     if (path === BASE + "/api/clients") {
       return handleClients(request, env);
     }
+    if (path === BASE + "/api/status") {
+      return handleStatus(env);
+    }
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, res);
     out.headers.set("X-Robots-Tag", "noindex, nofollow");
     return out;
   },
 };
+
+// Diagnóstico sin datos: dice si el PIN y el Sheet están configurados y si el Sheet responde.
+async function handleStatus(env) {
+  const out = { pinSet: !!env.PIN, sheetSet: !!env.SHEET_CSV_URL, sheetOk: false, programsOk: false };
+  if (env.SHEET_CSV_URL) {
+    const tab = (gid) => env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true";
+    try {
+      const r = await fetch(env.CLIENTS_GID ? tab(env.CLIENTS_GID) : env.SHEET_CSV_URL);
+      const txt = r.ok ? await r.text() : "";
+      out.sheetOk = r.ok && /emprendedor|entrepreneur/i.test(txt.slice(0, 300));
+      out.sheetStatus = r.status;
+      if (env.PROGRAMS_GID) {
+        const p = await fetch(tab(env.PROGRAMS_GID));
+        out.programsOk = p.ok && /programa|program/i.test((await p.text()).slice(0, 200));
+      }
+    } catch (e) {
+      out.error = String(e && e.message || e);
+    }
+  }
+  return json(out);
+}
 
 async function handleClients(request, env) {
   if (request.method !== "POST") {
@@ -34,10 +58,10 @@ async function handleClients(request, env) {
   let pin = "";
   try {
     const body = await request.json();
-    pin = String(body.pin || "");
+    pin = String(body.pin || "").trim();
   } catch (_) {}
 
-  if (!(await sameSecret(pin, env.PIN))) {
+  if (!(await sameSecret(pin, String(env.PIN).trim()))) {
     // Pequeña pausa para frenar intentos repetidos.
     await new Promise((r) => setTimeout(r, 900));
     return json({ error: "bad_pin" }, 401);
