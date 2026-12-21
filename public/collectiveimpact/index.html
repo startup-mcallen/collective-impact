@@ -139,7 +139,7 @@
   let lang = (() => { try { return localStorage.getItem('ci_lang') || 'es'; } catch (_) { return 'es'; } })();
   const t = () => T[lang] || T.es;
   const switcher = () => `<div class="lang" role="group" aria-label="Language">
-      <button data-lang="en" class="${lang === 'en' ? 'on' : ''}">EN</button><span>|</span><button data-lang="es" class="${lang === 'es' ? 'on' : ''}">ES</button></div>`;
+      <button type="button" data-lang="en" class="${lang === 'en' ? 'on' : ''}">EN</button><span>|</span><button type="button" data-lang="es" class="${lang === 'es' ? 'on' : ''}">ES</button></div>`;
   function bindSwitch(rerender) {
     app.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', (e) => {
       e.preventDefault();
@@ -315,7 +315,7 @@
         ${programsHtml(data.programs || [])}
         <footer>
           <span>${t().foot}</span>
-          ${DEMO ? '' : '<button class="lock" id="lock">' + t().logout + '</button>'}
+          ${DEMO ? '' : '<button type="button" class="lock" id="lock">' + t().logout + '</button>'}
         </footer>
       </div>`;
     const lock = document.getElementById('lock');
