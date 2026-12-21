@@ -156,6 +156,7 @@ const FIELDS = {
   summaryEn: ["resumenen", "summaryen"],
   about: ["sobrelaempresa", "acercadelaempresa", "empresa"],
   aboutEn: ["aboutthecompanyen", "aboutthecompany", "abouten", "about"],
+  sessions: ["fechasdesesiones", "fechas", "sessiondates", "sesiones"],
 };
 
 export function toClients(rows) {
