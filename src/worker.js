@@ -35,6 +35,8 @@ async function handleStatus(env) {
       const r = await fetch(env.CLIENTS_GID ? tab(env.CLIENTS_GID) : env.SHEET_CSV_URL);
       const txt = r.ok ? await r.text() : "";
       out.sheetOk = r.ok && /emprendedor|entrepreneur/i.test(txt.slice(0, 300));
+      out.columns = (txt.split(/\r?\n/)[0] || "").split(",").length;
+      out.hasSummary = /resumen|summary/i.test(txt.split(/\r?\n/)[0] || "");
       out.sheetStatus = r.status;
       if (env.PROGRAMS_GID) {
         const p = await fetch(tab(env.PROGRAMS_GID));
@@ -150,6 +152,7 @@ const FIELDS = {
   lastContact: ["ultimocontacto", "lastcontact"],
   naics: ["naics", "naicscode", "codigonaics"],
   summary: ["resumen", "summary", "notas", "notes"],
+  firstContact: ["primerainteraccion", "primercontacto", "firstcontact", "firstinteraction"],
 };
 
 export function toClients(rows) {

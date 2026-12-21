@@ -154,7 +154,7 @@
       active: (n) => n + (n === 1 ? ' activo' : ' activos'), total: (n) => n + ' en total',
       empty: 'Todavía no hay emprendedores asignados', noNext: 'Sin próximo paso', late: 'Vencido',
       foot: 'Se actualiza solo cada minuto desde el Google Sheet del equipo.', logout: 'Cerrar sesión', locale: 'es-MX',
-      side: 'Próximos seguimientos', sideEmpty: 'No hay seguimientos agendados.', sideHint: 'Da clic en un emprendedor para ver su resumen.', close: 'Cerrar', fIndustry: 'Industria', fNaics: 'Código NAICS (recomendado)', fProgram: 'Programa', fStage: 'Etapa', fStatus: 'Estatus', fOwner: 'Responsable', fLast: 'Último contacto', fNext: 'Próximo seguimiento', fStep: 'Próximo paso', fSummary: 'Resumen', pendingNaics: 'Pendiente', lookup: 'Buscar en census.gov', noSummary: 'Todavía no hay resumen.',
+      side: 'Próximos seguimientos', sideEmpty: 'No hay seguimientos agendados.', sideHint: 'Da clic en un emprendedor para ver su resumen.', close: 'Cerrar', fIndustry: 'Industria', fNaics: 'Código NAICS (recomendado)', fProgram: 'Programa', fStage: 'Etapa', fStatus: 'Estatus', fOwner: 'Responsable', fFirst: 'Primera interacción', fLast: 'Último contacto', fNext: 'Próximo seguimiento', fStep: 'Próximo paso', fSummary: 'Resumen', pendingNaics: 'Pendiente', lookup: 'Buscar en census.gov', noSummary: 'Todavía no hay resumen.',
       programs: 'Programas', programsSub: 'Se cuentan aparte: totales por programa, no por persona.', events: 'Eventos', cohorts: 'Cohortes', founders: 'Emprendedores', attendees: 'Asistentes', periods: (n) => n + (n === 1 ? ' periodo' : ' periodos'), pending: 'Pendiente de llenar',
     },
     en: {
@@ -165,7 +165,7 @@
       active: (n) => n + ' active', total: (n) => n + ' total',
       empty: 'No entrepreneurs assigned yet', noNext: 'No next step', late: 'Overdue',
       foot: 'Updates every minute from the team Google Sheet.', logout: 'Log out', locale: 'en-US',
-      side: 'Upcoming follow-ups', sideEmpty: 'No follow-ups scheduled.', sideHint: 'Click an entrepreneur to see their summary.', close: 'Close', fIndustry: 'Industry', fNaics: 'NAICS code (recommended)', fProgram: 'Program', fStage: 'Stage', fStatus: 'Status', fOwner: 'Owner', fLast: 'Last contact', fNext: 'Next follow-up', fStep: 'Next step', fSummary: 'Summary', pendingNaics: 'Pending', lookup: 'Look up on census.gov', noSummary: 'No summary yet.',
+      side: 'Upcoming follow-ups', sideEmpty: 'No follow-ups scheduled.', sideHint: 'Click an entrepreneur to see their summary.', close: 'Close', fIndustry: 'Industry', fNaics: 'NAICS code (recommended)', fProgram: 'Program', fStage: 'Stage', fStatus: 'Status', fOwner: 'Owner', fFirst: 'First interaction', fLast: 'Last contact', fNext: 'Next follow-up', fStep: 'Next step', fSummary: 'Summary', pendingNaics: 'Pending', lookup: 'Look up on census.gov', noSummary: 'No summary yet.',
       programs: 'Programs', programsSub: 'Counted separately: totals per program, not per person.', events: 'Events', cohorts: 'Cohorts', founders: 'Entrepreneurs', attendees: 'Attendees', periods: (n) => n + (n === 1 ? ' period' : ' periods'), pending: 'Not filled in yet',
     },
   };
@@ -202,6 +202,7 @@
     return null;
   }
   const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const fmtY = (d) => d.toLocaleDateString(t().locale, { day: 'numeric', month: 'short', year: 'numeric' });
   const fmt = (d) => d.toLocaleDateString(t().locale, { day: 'numeric', month: 'short' });
   const isDone = (c) => /gradu|cerrad|inactiv|closed|done|alumni|walk/.test(norm(c.status));
 
@@ -276,7 +277,7 @@
   function sideHtml(clients) {
     const c = selected ? clients.find((x) => keyOf(x) === selected) : null;
     if (c) {
-      const d1 = parseDate(c.lastContact), d2 = parseDate(c.followUp);
+      const d0 = parseDate(c.firstContact), d1 = parseDate(c.lastContact), d2 = parseDate(c.followUp);
       const naics = c.naics
         ? `<a href="https://www.census.gov/naics/?input=${encodeURIComponent(c.naics)}&year=2022&details=${encodeURIComponent(c.naics)}" target="_blank" rel="noopener">${esc(c.naics)}</a>`
         : `<span class="muted">${t().pendingNaics}</span> · <a href="https://www.census.gov/naics/" target="_blank" rel="noopener">${t().lookup}</a>`;
@@ -288,8 +289,9 @@
           ${detailRow(t().fProgram, esc(c.program))}
           ${detailRow(t().fStage, esc(c.stage))}
           ${detailRow(t().fStatus, esc(c.status))}
-          ${detailRow(t().fLast, d1 ? fmt(d1) : '')}
-          ${detailRow(t().fNext, d2 ? fmt(d2) : '')}
+          ${detailRow(t().fFirst, d0 ? fmtY(d0) : '')}
+          ${detailRow(t().fLast, d1 ? fmtY(d1) : '')}
+          ${detailRow(t().fNext, d2 ? fmtY(d2) : '')}
           ${detailRow(t().fStep, esc(c.nextStep))}
         </dl>
         <div class="sum"><h3>${t().fSummary}</h3><p>${c.summary ? esc(c.summary) : `<span class="muted">${t().noSummary}</span>`}</p></div>`;
