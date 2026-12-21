@@ -153,6 +153,9 @@ const FIELDS = {
   naics: ["naics", "naicscode", "codigonaics"],
   summary: ["resumen", "summary", "notas", "notes"],
   firstContact: ["primerainteraccion", "primercontacto", "firstcontact", "firstinteraction"],
+  summaryEn: ["resumenen", "summaryen"],
+  about: ["sobrelaempresa", "acercadelaempresa", "empresa"],
+  aboutEn: ["aboutthecompanyen", "aboutthecompany", "abouten", "about"],
 };
 
 export function toClients(rows) {

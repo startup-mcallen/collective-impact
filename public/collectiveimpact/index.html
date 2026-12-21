@@ -154,7 +154,7 @@
       active: (n) => n + (n === 1 ? ' activo' : ' activos'), total: (n) => n + ' en total',
       empty: 'Todavía no hay emprendedores asignados', noNext: 'Sin próximo paso', late: 'Vencido',
       foot: 'Se actualiza solo cada minuto desde el Google Sheet del equipo.', logout: 'Cerrar sesión', locale: 'es-MX',
-      side: 'Próximos seguimientos', sideEmpty: 'No hay seguimientos agendados.', sideHint: 'Da clic en un emprendedor para ver su resumen.', close: 'Cerrar', fIndustry: 'Industria', fNaics: 'Código NAICS (recomendado)', fProgram: 'Programa', fStage: 'Etapa', fStatus: 'Estatus', fOwner: 'Responsable', fFirst: 'Primera interacción', fLast: 'Último contacto', fNext: 'Próximo seguimiento', fStep: 'Próximo paso', fSummary: 'Resumen', pendingNaics: 'Pendiente', lookup: 'Buscar en census.gov', noSummary: 'Todavía no hay resumen.',
+      side: 'Próximos seguimientos', sideEmpty: 'No hay seguimientos agendados.', sideHint: 'Da clic en un emprendedor para ver su resumen.', close: 'Cerrar', fIndustry: 'Industria', fNaics: 'Código NAICS (recomendado)', fProgram: 'Programa', fStage: 'Etapa', fStatus: 'Estatus', fOwner: 'Responsable', fFirst: 'Primera interacción', fLast: 'Último contacto', fNext: 'Próximo seguimiento', fStep: 'Próximo paso', fSummary: 'Lo que hemos trabajado', fAbout: 'Sobre la empresa', noAbout: 'Todavía no hay información de la empresa.', pendingNaics: 'Pendiente', lookup: 'Buscar en census.gov', noSummary: 'Todavía no hay resumen.',
       programs: 'Programas', programsSub: 'Se cuentan aparte: totales por programa, no por persona.', events: 'Eventos', cohorts: 'Cohortes', founders: 'Emprendedores', attendees: 'Asistentes', periods: (n) => n + (n === 1 ? ' periodo' : ' periodos'), pending: 'Pendiente de llenar',
     },
     en: {
@@ -165,12 +165,20 @@
       active: (n) => n + ' active', total: (n) => n + ' total',
       empty: 'No entrepreneurs assigned yet', noNext: 'No next step', late: 'Overdue',
       foot: 'Updates every minute from the team Google Sheet.', logout: 'Log out', locale: 'en-US',
-      side: 'Upcoming follow-ups', sideEmpty: 'No follow-ups scheduled.', sideHint: 'Click an entrepreneur to see their summary.', close: 'Close', fIndustry: 'Industry', fNaics: 'NAICS code (recommended)', fProgram: 'Program', fStage: 'Stage', fStatus: 'Status', fOwner: 'Owner', fFirst: 'First interaction', fLast: 'Last contact', fNext: 'Next follow-up', fStep: 'Next step', fSummary: 'Summary', pendingNaics: 'Pending', lookup: 'Look up on census.gov', noSummary: 'No summary yet.',
+      side: 'Upcoming follow-ups', sideEmpty: 'No follow-ups scheduled.', sideHint: 'Click an entrepreneur to see their summary.', close: 'Close', fIndustry: 'Industry', fNaics: 'NAICS code (recommended)', fProgram: 'Program', fStage: 'Stage', fStatus: 'Status', fOwner: 'Owner', fFirst: 'First interaction', fLast: 'Last contact', fNext: 'Next follow-up', fStep: 'Next step', fSummary: 'What we have worked on', fAbout: 'About the company', noAbout: 'No company information yet.', pendingNaics: 'Pending', lookup: 'Look up on census.gov', noSummary: 'No summary yet.',
       programs: 'Programs', programsSub: 'Counted separately: totals per program, not per person.', events: 'Events', cohorts: 'Cohorts', founders: 'Entrepreneurs', attendees: 'Attendees', periods: (n) => n + (n === 1 ? ' period' : ' periods'), pending: 'Not filled in yet',
     },
   };
   let lang = (() => { try { return localStorage.getItem('ci_lang') || 'es'; } catch (_) { return 'es'; } })();
   const t = () => T[lang] || T.es;
+  const VAL_EN = {
+    'activo': 'Active', 'activa': 'Active', 'por confirmar': 'To confirm', 'walk-in': 'Walk-in', 'graduado': 'Graduated', 'graduada': 'Graduated',
+    'cerrado': 'Closed', 'en pausa': 'Paused', 'sesion agendada': 'Session scheduled', 'restaurante': 'Restaurant',
+    'distribucion de frutas y verduras': 'Fresh produce distribution', 'app': 'App', 'consulta de patente': 'Patent consultation',
+    'idea': 'Idea', 'validacion': 'Validation', 'lanzamiento': 'Launch', 'crecimiento': 'Growth', 'servicios': 'Services', 'comida': 'Food',
+  };
+  const tr = (v) => { if (!v || lang !== 'en') return v || ''; const k = String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); return VAL_EN[k] || v; };
+  const loc = (es, en) => (lang === 'en' && en ? en : (es || en || ''));
   const switcher = () => `<div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" class="${lang === 'en' ? 'on' : ''}">EN</button><span>|</span><button type="button" data-lang="es" class="${lang === 'es' ? 'on' : ''}">ES</button></div>`;
   function bindSwitch(rerender) {
@@ -251,7 +259,7 @@
   function card(c) {
     const d = parseDate(c.followUp);
     const late = d && d < today() && !isDone(c);
-    const meta = [c.industry, c.program, c.status].filter(Boolean).map(esc).join(' · ');
+    const meta = [tr(c.industry), tr(c.program), tr(c.status)].filter(Boolean).map(esc).join(' · ');
     return `
       <article class="card ${isDone(c) ? 'done' : ''} ${selected === keyOf(c) ? 'sel' : ''}" data-key="${esc(keyOf(c))}" tabindex="0" role="button">
         <div class="card-top">
@@ -259,12 +267,12 @@
             <p class="biz">${esc(c.business || c.entrepreneur)}</p>
             ${c.business && c.entrepreneur ? `<p class="who">${esc(c.entrepreneur)}</p>` : ''}
           </div>
-          ${c.stage ? `<span class="pill">${esc(c.stage)}</span>` : ''}
+          ${c.stage ? `<span class="pill">${esc(tr(c.stage))}</span>` : ''}
         </div>
         ${meta ? `<div class="meta">${meta}</div>` : ''}
         ${c.nextStep || d ? `
           <div class="next">
-            <p>${c.nextStep ? esc(c.nextStep) : '<span style="color:var(--muted)">' + t().noNext + '</span>'}</p>
+            <p>${c.nextStep ? esc(tr(c.nextStep)) : '<span style="color:var(--muted)">' + t().noNext + '</span>'}</p>
             ${d ? `<span class="date ${late ? 'late' : ''}">${late ? t().late + ' · ' : ''}${fmt(d)}</span>` : ''}
           </div>` : ''}
       </article>`;
@@ -284,24 +292,25 @@
       return `<div class="side-head"><div><p class="eyebrow">${esc(c.owner)}</p><h2>${esc(c.business || c.entrepreneur)}</h2>${c.business && c.entrepreneur ? `<p class="who">${esc(c.entrepreneur)}</p>` : ''}</div>
           <button type="button" class="x" id="close" aria-label="${t().close}">×</button></div>
         <dl class="dl">
-          ${detailRow(t().fIndustry, esc(c.industry))}
+          ${detailRow(t().fIndustry, esc(tr(c.industry)))}
           ${detailRow(t().fNaics, naics)}
-          ${detailRow(t().fProgram, esc(c.program))}
-          ${detailRow(t().fStage, esc(c.stage))}
-          ${detailRow(t().fStatus, esc(c.status))}
+          ${detailRow(t().fProgram, esc(tr(c.program)))}
+          ${detailRow(t().fStage, esc(tr(c.stage)))}
+          ${detailRow(t().fStatus, esc(tr(c.status)))}
           ${detailRow(t().fFirst, d0 ? fmtY(d0) : '')}
           ${detailRow(t().fLast, d1 ? fmtY(d1) : '')}
           ${detailRow(t().fNext, d2 ? fmtY(d2) : '')}
-          ${detailRow(t().fStep, esc(c.nextStep))}
+          ${detailRow(t().fStep, esc(tr(c.nextStep)))}
         </dl>
-        <div class="sum"><h3>${t().fSummary}</h3><p>${c.summary ? esc(c.summary) : `<span class="muted">${t().noSummary}</span>`}</p></div>`;
+        <div class="sum"><h3>${t().fAbout}</h3><p>${loc(c.about, c.aboutEn) ? esc(loc(c.about, c.aboutEn)) : `<span class="muted">${t().noAbout}</span>`}</p></div>
+        <div class="sum"><h3>${t().fSummary}</h3><p>${loc(c.summary, c.summaryEn) ? esc(loc(c.summary, c.summaryEn)) : `<span class="muted">${t().noSummary}</span>`}</p></div>`;
     }
     const t0 = today();
     const up = clients.filter((x) => { const d = parseDate(x.followUp); return d && d >= t0 && !isDone(x); })
       .sort((a, b) => parseDate(a.followUp) - parseDate(b.followUp)).slice(0, 10);
     const items = up.map((x) => `<button type="button" class="up" data-key="${esc(keyOf(x))}">
         <span class="up-date">${fmt(parseDate(x.followUp))}</span>
-        <span class="up-name">${esc(x.business || x.entrepreneur)}<small>${esc(x.owner)}${x.nextStep ? ' · ' + esc(x.nextStep) : ''}</small></span></button>`).join('');
+        <span class="up-name">${esc(x.business || x.entrepreneur)}<small>${esc(x.owner)}${x.nextStep ? ' · ' + esc(tr(x.nextStep)) : ''}</small></span></button>`).join('');
     return `<div class="side-head"><div><h2>${t().side}</h2><p class="who">${t().sideHint}</p></div></div>
       <div class="ups">${items || `<p class="muted">${t().sideEmpty}</p>`}</div>`;
   }
