@@ -1,12 +1,10 @@
 // Collective Impact CRM · Cloudflare Worker
+// - Cloudflare Access protege soloamy.com/collectiveimpact: solo entran los correos autorizados con un código por correo.
+// - El Worker revisa la firma del token de Access (Cf-Access-Jwt-Assertion) antes de dar datos.
 // - Sirve el dashboard estático en /collectiveimpact/ con headers de seguridad.
-// - /api/session cambia el PIN por una sesión firmada de 12 horas (el PIN no se guarda en el navegador).
 // - /api/clients lee el Google Sheet del lado del servidor; el link del Sheet nunca llega al navegador.
-// - Límite de intentos de PIN por IP (binding PIN_LIMITER en wrangler.toml).
 
 const BASE = "/collectiveimpact";
-const SESSION_HOURS = 12;
-
 const SECURITY_HEADERS = {
   "Content-Security-Policy": [
     "default-src 'self'",
@@ -35,7 +33,6 @@ export default {
     if (path === BASE) {
       return Response.redirect(url.origin + BASE + "/", 301);
     }
-    if (path === BASE + "/api/session") return handleSession(request, env);
     if (path === BASE + "/api/clients") return handleClients(request, env);
     if (path === BASE + "/api/status") return handleStatus(request, env);
 
@@ -46,64 +43,52 @@ export default {
   },
 };
 
-// ---------- sesión ----------
+// ---------- Cloudflare Access ----------
 
 const enc = new TextEncoder();
-const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64urlDecode = (str) => {
+  const s = str.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(s + "===".slice((s.length + 3) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+};
+let certCache = { at: 0, keys: null };
 
-async function hmacKey(env) {
-  // La llave sale del PIN: si cambias el PIN, todas las sesiones abiertas se cierran.
-  return crypto.subtle.importKey("raw", enc.encode("ci-session:" + String(env.PIN).trim()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+async function accessKeys(env, fetcher = fetch) {
+  if (certCache.keys && Date.now() - certCache.at < 3600 * 1000) return certCache.keys;
+  const r = await fetcher("https://" + env.ACCESS_TEAM_DOMAIN + "/cdn-cgi/access/certs");
+  if (!r.ok) throw new Error("certs_unreachable");
+  certCache = { at: Date.now(), keys: (await r.json()).keys || [] };
+  return certCache.keys;
 }
 
-export async function makeToken(env, now = Date.now()) {
-  const exp = String(now + SESSION_HOURS * 3600 * 1000);
-  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(exp));
-  return exp + "." + b64url(sig);
-}
-
-export async function checkToken(env, token, now = Date.now()) {
-  const [exp, sig] = String(token || "").split(".");
-  if (!exp || !sig || !/^\d+$/.test(exp) || +exp < now) return false;
-  const good = b64url(await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(exp)));
-  return sameSecret(sig, good);
-}
-
-async function bodyOf(request) {
-  try { return await request.json(); } catch (_) { return {}; }
-}
-
-async function authorized(request, env) {
-  const auth = request.headers.get("Authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  return env.PIN && (await checkToken(env, token));
-}
-
-async function handleSession(request, env) {
-  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!env.PIN) return json({ error: "not_configured" }, 500);
-
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  if (env.PIN_LIMITER) {
-    const { success } = await env.PIN_LIMITER.limit({ key: "pin:" + ip });
-    if (!success) return json({ error: "too_many_attempts" }, 429);
+// Devuelve el correo de la persona si el token de Access es válido; si no, null.
+export async function accessUser(request, env, fetcher = fetch, now = Date.now()) {
+  const token = request.headers.get("Cf-Access-Jwt-Assertion") || "";
+  const parts = token.split(".");
+  if (parts.length !== 3 || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
+  try {
+    const head = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0])));
+    const claims = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
+    const jwk = (await accessKeys(env, fetcher)).find((k) => k.kid === head.kid);
+    if (!jwk || head.alg !== "RS256") return null;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlDecode(parts[2]), enc.encode(parts[0] + "." + parts[1]));
+    const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (!ok || !aud.includes(env.ACCESS_AUD) || claims.iss !== "https://" + env.ACCESS_TEAM_DOMAIN) return null;
+    if (!claims.exp || claims.exp * 1000 < now) return null;
+    return claims.email || "ok";
+  } catch (_) {
+    return null;
   }
-
-  const body = await bodyOf(request);
-  const pin = String(body.pin || "").trim();
-  if (!(await sameSecret(pin, String(env.PIN).trim()))) {
-    await new Promise((r) => setTimeout(r, 900));
-    return json({ error: "bad_pin" }, 401);
-  }
-  return json({ token: await makeToken(env), hours: SESSION_HOURS });
 }
 
 // ---------- datos ----------
 
 async function handleClients(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!env.PIN || !env.SHEET_CSV_URL) return json({ error: "not_configured" }, 500);
-  if (!(await authorized(request, env))) return json({ error: "session_expired" }, 401);
+  if (!env.SHEET_CSV_URL) return json({ error: "not_configured" }, 500);
+  const user = await accessUser(request, env);
+  if (!user) return json({ error: "session_expired" }, 401);
 
   const tabUrl = (gid) => (gid ? env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true" : env.SHEET_CSV_URL);
   const get = (u) => fetch(u, { cf: { cacheTtl: 30, cacheEverything: true } });
@@ -118,13 +103,13 @@ async function handleClients(request, env) {
   const owners = String(env.OWNERS || "Amy,Jorge").split(",").map((s) => s.trim()).filter(Boolean);
   const sheetEditUrl = /^https:\/\/docs\.google\.com\//.test(env.SHEET_EDIT_URL || "") ? env.SHEET_EDIT_URL : "";
 
-  return json({ owners, clients, programs, sheetEditUrl, updatedAt: new Date().toISOString() });
+  return json({ owners, clients, programs, sheetEditUrl, user, updatedAt: new Date().toISOString() });
 }
 
 // Diagnóstico sin datos, solo con sesión iniciada.
 async function handleStatus(request, env) {
-  if (!(await authorized(request, env))) return json({ error: "session_expired" }, 401);
-  const out = { pinSet: !!env.PIN, sheetSet: !!env.SHEET_CSV_URL, sheetOk: false, programsOk: false, limiter: !!env.PIN_LIMITER };
+  if (!(await accessUser(request, env))) return json({ error: "session_expired" }, 401);
+  const out = { access: true, sheetSet: !!env.SHEET_CSV_URL, sheetOk: false, programsOk: false };
   if (env.SHEET_CSV_URL) {
     const tab = (gid) => env.SHEET_CSV_URL + (env.SHEET_CSV_URL.includes("?") ? "&" : "?") + "gid=" + gid + "&single=true";
     try {
@@ -155,18 +140,6 @@ function json(data, status = 200) {
       "X-Content-Type-Options": "nosniff",
     },
   });
-}
-
-export async function sameSecret(a, b) {
-  const [ha, hb] = await Promise.all([
-    crypto.subtle.digest("SHA-256", enc.encode(a)),
-    crypto.subtle.digest("SHA-256", enc.encode(String(b))),
-  ]);
-  const x = new Uint8Array(ha);
-  const y = new Uint8Array(hb);
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-  return diff === 0;
 }
 
 // CSV simple con soporte de comillas, comas y saltos de línea dentro de celdas.

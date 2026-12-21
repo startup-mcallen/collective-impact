@@ -1,19 +1,33 @@
 // Pruebas básicas: correr con `npm test` antes de hacer push.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { parseCSV, toClients, toPrograms, makeToken, checkToken } from "../src/worker.js";
+import worker, { parseCSV, toClients, toPrograms, accessUser } from "../src/worker.js";
 
 const CSV = 'Emprendedor,Negocio,Responsable,Estatus,Fechas de sesiones,Resumen (EN)\n"Ana, Jr.",Café,Amy,Activo,2026-11-02; 2026-12-01,"Line ""one"""\nWalk-in,,Amy,Walk-in,2026-01-27,\n';
 const PROG = "Programa,Periodo,Eventos,Emprendedores,Asistentes\n1MC,Octubre 2026,1,2,75\nInnovationTX,Cohort 2,1,,\n";
 
 function env(extra = {}) {
   return {
-    PIN: "246810", SHEET_CSV_URL: "https://sheet.test/pub?output=csv", CLIENTS_GID: "1", PROGRAMS_GID: "2",
+    ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com", ACCESS_AUD: "aud123", SHEET_CSV_URL: "https://sheet.test/pub?output=csv", CLIENTS_GID: "1", PROGRAMS_GID: "2",
     ASSETS: { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) },
     ...extra,
   };
 }
-globalThis.fetch = async (u) => new Response(String(u).includes("gid=2") ? PROG : CSV);
+// Llave RSA de prueba que hace de Cloudflare Access.
+const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+const pub = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1" };
+const b64u = (x) => Buffer.from(x).toString("base64url");
+async function jwt(claims, key = kp.privateKey) {
+  const h = b64u(JSON.stringify({ alg: "RS256", kid: "k1" }));
+  const p = b64u(JSON.stringify({ iss: "https://team.cloudflareaccess.com", aud: ["aud123"], email: "amy@mcallenchamber.com", exp: Math.floor(Date.now() / 1000) + 3600, ...claims }));
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(h + "." + p));
+  return h + "." + p + "." + b64u(new Uint8Array(sig));
+}
+globalThis.fetch = async (u) => {
+  if (String(u).includes("/cdn-cgi/access/certs")) return new Response(JSON.stringify({ keys: [pub] }));
+  return new Response(String(u).includes("gid=2") ? PROG : CSV);
+};
+const withJwt = (req, token) => { const r = new Request(req); r.headers.set("Cf-Access-Jwt-Assertion", token); return r; };
 const post = (path, body, headers = {}) => new Request("https://soloamy.com/collectiveimpact" + path, { method: "POST", body: JSON.stringify(body || {}), headers });
 
 test("CSV con comas y comillas", () => {
@@ -29,35 +43,24 @@ test("Programas con celdas vacías", () => {
   assert.deepEqual(p.map((x) => x.founders), [2, null]);
 });
 
-test("Token válido, alterado y vencido", async () => {
+test("Token de Access: válido, alterado, vencido, otra app", async () => {
   const e = env();
-  const tok = await makeToken(e);
-  assert.equal(await checkToken(e, tok), true);
-  assert.equal(await checkToken(e, tok.slice(0, -2) + "xx"), false);
-  assert.equal(await checkToken(e, await makeToken(e, Date.now() - 13 * 3600 * 1000)), false);
-  assert.equal(await checkToken(env({ PIN: "999999" }), tok), false, "cambiar el PIN cierra las sesiones");
-});
-
-test("PIN incorrecto da 401 y el correcto da token", async () => {
-  const bad = await worker.fetch(post("/api/session", { pin: "000000" }), env());
-  assert.equal(bad.status, 401);
-  const ok = await worker.fetch(post("/api/session", { pin: " 246810 " }), env());
-  assert.equal(ok.status, 200);
-  assert.ok((await ok.json()).token);
-});
-
-test("Límite de intentos devuelve 429", async () => {
-  const limited = env({ PIN_LIMITER: { limit: async () => ({ success: false }) } });
-  const r = await worker.fetch(post("/api/session", { pin: "246810" }), limited);
-  assert.equal(r.status, 429);
+  const req = (t) => withJwt(new Request("https://soloamy.com/collectiveimpact/api/clients", { method: "POST" }), t);
+  assert.equal(await accessUser(req(await jwt({})), e), "amy@mcallenchamber.com");
+  const good = await jwt({});
+  assert.equal(await accessUser(req(good.slice(0, -4) + "AAAA"), e), null);
+  assert.equal(await accessUser(req(await jwt({ exp: Math.floor(Date.now() / 1000) - 10 })), e), null);
+  assert.equal(await accessUser(req(await jwt({ aud: ["otra-app"] })), e), null);
+  const other = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  assert.equal(await accessUser(req(await jwt({}, other.privateKey)), e), null, "firma de otra llave");
+  assert.equal(await accessUser(new Request("https://soloamy.com/x"), e), null, "sin token");
 });
 
 test("Datos y status requieren sesión", async () => {
   const e = env();
   assert.equal((await worker.fetch(post("/api/clients"), e)).status, 401);
   assert.equal((await worker.fetch(new Request("https://soloamy.com/collectiveimpact/api/status"), e)).status, 401);
-  const tok = await makeToken(e);
-  const r = await worker.fetch(post("/api/clients", {}, { Authorization: "Bearer " + tok }), e);
+  const r = await worker.fetch(withJwt(post("/api/clients"), await jwt({})), e);
   assert.equal(r.status, 200);
   const data = await r.json();
   assert.equal(data.clients.length, 2);

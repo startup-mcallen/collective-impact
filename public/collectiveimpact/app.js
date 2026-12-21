@@ -1,12 +1,10 @@
 (() => {
   const API = '/collectiveimpact/api/clients';
-  const API_SESSION = '/collectiveimpact/api/session';
   const REFRESH_MS = 60 * 1000;
   const DEMO = window.CI_DEMO === true || new URLSearchParams(location.search).has('demo');
   const app = document.getElementById('app');
   const drawer = document.getElementById('drawer');
   const scrim = document.getElementById('scrim');
-  let pin = '';
   let timer = null;
   let lastData = null;
   let selected = null;
@@ -21,8 +19,8 @@
 
   const T = {
     es: {
-      gateTitle: 'Acceso del equipo', gateText: 'Escribe el PIN para ver el dashboard.', enter: 'Entrar',
-      badPin: 'PIN incorrecto', loadErr: 'No se pudo cargar la información', tooMany: 'Demasiados intentos. Espera un minuto.', expired: 'Tu sesión terminó. Vuelve a escribir el PIN.', loading: 'Cargando…',
+      gateTitle: 'Acceso del equipo', enter: 'Entrar de nuevo',
+      loadErr: 'No se pudo cargar la información. Revisa tu conexión e inténtalo de nuevo.', expired: 'Tu sesión terminó. Entra de nuevo con el código que te llega a tu correo.', loading: 'Cargando…',
       search: 'Buscar por nombre, negocio o industria', clearSearch: 'Limpiar búsqueda', results: (n) => n + (n === 1 ? ' resultado' : ' resultados'),
       staleWarn: (h) => 'No se pudo actualizar. Estás viendo los datos de las ' + h + '.', retry: 'Reintentar', openSheet: 'Abrir Sheet', monthsHint: 'elige uno o varios',
       onlyActive: 'Solo activos', showAll: 'Ver todos', overdue: 'Vencidos', nextUp: 'Próximos',
@@ -47,8 +45,8 @@
       logout: 'Cerrar sesión', foot: 'Se actualiza solo cada minuto desde el Google Sheet del equipo.', locale: 'es-MX',
     },
     en: {
-      gateTitle: 'Team access', gateText: 'Enter the PIN to see the dashboard.', enter: 'Enter',
-      badPin: 'Wrong PIN', loadErr: 'Could not load the data', tooMany: 'Too many attempts. Wait a minute.', expired: 'Your session ended. Enter the PIN again.', loading: 'Loading…',
+      gateTitle: 'Team access', enter: 'Sign in again',
+      loadErr: 'Could not load the data. Check your connection and try again.', expired: 'Your session ended. Sign in again with the code sent to your email.', loading: 'Loading…',
       search: 'Search by name, business or industry', clearSearch: 'Clear search', results: (n) => n + (n === 1 ? ' result' : ' results'),
       staleWarn: (h) => 'Could not refresh. You are seeing data from ' + h + '.', retry: 'Retry', openSheet: 'Open Sheet', monthsHint: 'pick one or more',
       onlyActive: 'Active only', showAll: 'See all', overdue: 'Overdue', nextUp: 'Upcoming',
@@ -88,13 +86,6 @@
   const loc = (es, en) => (lang === 'en' && en ? en : (es || en || ''));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // Only a signed, expiring session token is kept in the tab, never the PIN.
-  const store = {
-    get() { try { return sessionStorage.getItem('ci_token') || ''; } catch (_) { return ''; } },
-    set(v) { try { sessionStorage.setItem('ci_token', v); sessionStorage.removeItem('ci_pin'); } catch (_) {} },
-    clear() { try { sessionStorage.removeItem('ci_token'); sessionStorage.removeItem('ci_pin'); } catch (_) {} },
-  };
-  let token = '';
 
   function parseDate(s) {
     if (!s) return null;
@@ -147,28 +138,22 @@
     }));
   }
 
-  // ---------- PIN gate ----------
+  // ---------- Status screen (loading / sign in again) ----------
+  // Cloudflare Access handles sign-in before this page loads; this screen only shows
+  // while loading or when the Access session ended and the page needs a reload.
   function showGate(msg = '') {
     clearInterval(timer); timer = null;
     closeDrawer();
     app.innerHTML = `
-      <div class="gate"><form class="gate-box" id="gate" autocomplete="off">
+      <div class="gate"><div class="gate-box">
         ${switcher()}
         <div class="logo center">CI</div>
-        <h1>${t().gateTitle}</h1>
-        <p>${t().gateText}</p>
-        <input id="pin" name="ci-access-code" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore maxlength="12" aria-label="PIN" autofocus>
-        <button class="btn primary" id="go" type="submit">${t().enter}</button>
-        <div class="err">${esc(msg)}</div>
-      </form></div>`;
+        <h1>${msg ? t().gateTitle : t().loading}</h1>
+        ${msg ? `<p>${esc(msg)}</p><button class="btn primary" id="go" type="button">${t().enter}</button>` : ''}
+      </div></div>`;
     bindSwitch(() => showGate(msg));
-    document.getElementById('gate').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const go = document.getElementById('go');
-      go.disabled = true; go.textContent = t().loading;
-      pin = document.getElementById('pin').value.trim();
-      await login();
-    });
+    const go = document.getElementById('go');
+    if (go) go.addEventListener('click', () => location.reload());
   }
 
   // ---------- Data ----------
@@ -178,32 +163,20 @@
       render(data); return;
     }
     try {
-      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token } });
-      if (res.status === 401) { store.clear(); token = ''; showGate(fromGate ? '' : t().expired); return; }
+      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', redirect: 'manual' });
+      // Access session ended: the request is redirected to the sign-in page (opaque) or refused.
+      if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) { showGate(t().expired); return; }
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
       refreshError = false;
       render(await res.json());
       if (!timer) timer = setInterval(() => load(), REFRESH_MS);
     } catch (err) {
-      if (fromGate || !lastData) { showGate(t().loadErr + ' (' + err.message + ')'); return; }
+      if (fromGate || !lastData) { showGate(t().loadErr); return; }
       refreshError = true; render(lastData);
     }
   }
 
-  async function login() {
-    try {
-      const res = await fetch(API_SESSION, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
-      pin = '';
-      if (res.status === 429) { showGate(t().tooMany); return; }
-      if (res.status === 401) { showGate(t().badPin); return; }
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
-      token = (await res.json()).token;
-      store.set(token);
-      await load(true);
-    } catch (err) {
-      showGate(t().loadErr + ' (' + err.message + ')');
-    }
-  }
+
 
   // ---------- Pieces ----------
   function card(c) {
@@ -404,7 +377,7 @@
           <nav class="nav-scroll" aria-label="${t().monthsTitle}">${nav}</nav>
           <div class="side-foot">
             ${data.sheetEditUrl ? `<a class="btn ghost" href="${esc(data.sheetEditUrl)}" target="_blank" rel="noopener">${t().openSheet} ${icons.arrow}</a>` : ''}
-            ${DEMO ? `<span class="demo">${t().demo}</span>` : `<button type="button" class="btn primary" id="lock">${t().logout} ${icons.out}</button>`}
+            ${DEMO ? `<span class="demo">${t().demo}</span>` : `<a class="btn primary" href="/cdn-cgi/access/logout">${t().logout} ${icons.out}</a>`}
           </div>
         </aside>
         <main class="main">
@@ -490,11 +463,9 @@
       el.addEventListener('click', () => pick(el.dataset.key));
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(el.dataset.key); } });
     });
-    const lock = document.getElementById('lock');
-    if (lock) lock.addEventListener('click', () => { store.clear(); token = ''; pin = ''; selected = null; showGate(); });
   }
 
   // ---------- Start ----------
   if (DEMO) { load(); }
-  else { token = store.get(); if (token) load(true); else showGate(); }
+  else { try { sessionStorage.removeItem('ci_token'); sessionStorage.removeItem('ci_pin'); } catch (_) {} showGate(); load(true); }
 })();

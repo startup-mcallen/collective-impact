@@ -1,16 +1,18 @@
 # Collective Impact CRM
 
 Dashboard sencillo para dar seguimiento a los emprendedores que acompañamos Amy y Jorge.
-Vive en **soloamy.com/collectiveimpact**, protegido con PIN, y lee la información en vivo de un Google Sheet.
+Vive en **soloamy.com/collectiveimpact**, protegido con Cloudflare Access (código por correo, solo correos autorizados), y lee la información en vivo de un Google Sheet.
 
 - Fuente: Manrope · Colores: Palm Purple `#5B14D6` y blanco (Startup McAllen Brand Guidelines)
 - Se actualiza solo cada 60 segundos
-- El link del Sheet y el PIN viven como secretos en Cloudflare; nunca llegan al navegador
+- Solo entran los correos de la política "Equipo Collective Impact" en Zero Trust → Access controls → Applications → Collective Impact
+- El Worker revisa la firma del token de Access antes de dar datos
+- El link del Sheet vive como secreto en Cloudflare; nunca llega al navegador
 
 ## Cómo funciona
 
 ```
-Navegador ──PIN──▶ Cloudflare Worker (soloamy.com/collectiveimpact*) ──▶ Google Sheet (CSV)
+Navegador ──Cloudflare Access──▶ Cloudflare Worker (soloamy.com/collectiveimpact*) ──▶ Google Sheet (CSV)
 ```
 
 El Worker solo responde en `/collectiveimpact*`, así que el resto del portfolio en soloamy.com no se toca.
@@ -46,7 +48,6 @@ Requisitos: Node 18+, la cuenta de Cloudflare donde está soloamy.com.
 ```bash
 npm install
 npx wrangler login
-npx wrangler secret put PIN             # 6 dígitos o más
 npx wrangler secret put SHEET_CSV_URL   # pega el link CSV del paso 1
 npm run deploy
 ```
@@ -58,12 +59,12 @@ En Cloudflare → Workers & Pages → `collective-impact` → Settings → Build
 
 ## Vista de demo
 
-`https://soloamy.com/collectiveimpact/?demo` muestra el diseño con datos de ejemplo (sin PIN, sin datos reales).
+`https://soloamy.com/collectiveimpact/?demo` muestra el diseño con datos de ejemplo (sin datos reales).
 
 ## Desarrollo local
 
 ```bash
-echo 'PIN="123456"' > .dev.vars
+# Local: la API pide token de Access; usa ?demo para ver el diseño
 echo 'SHEET_CSV_URL="https://docs.google.com/..."' >> .dev.vars
 npm run dev   # http://localhost:8787/collectiveimpact/
 ```
